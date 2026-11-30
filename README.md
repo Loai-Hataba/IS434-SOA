@@ -50,7 +50,7 @@ medibook-T/
 - MySQL Server 8.0
 - Git
 - Postman
-- JDK 11 or newer and Apache Tomcat 10.x (only to run the web app)
+- JDK 25 (LTS) and Apache Tomcat 10.x (only to run the web app)
 
 ## 1. Get the code
 
@@ -92,7 +92,7 @@ DROP DATABASE IF EXISTS clinic_system;
 cp .env.example .env
 ```
 
-Open `.env` and set `DB_PASSWORD` to the password used in the `CREATE USER` statement. The file is ignored by git, so every team member keeps their own copy.
+Open `.env` and set `DATABASE_HOST`, `DATABASE_USER_NAME`, `DATABASE_USER_PASSWORD`, and `DATABASE_NAME` to match your local MySQL setup. The file is ignored by git, so every team member keeps their own copy.
 
 ## 4. Create the virtual environment
 
@@ -164,17 +164,60 @@ Patients are never inserted with SQL, because their passwords must be hashed. Cr
 
 1. In Postman, import `postman/medibook-T.postman_collection.json`.
 2. Make sure the Patient (5004) and Billing (5003) services are running.
-3. Right-click the **Setup - 3 test patients** folder and choose **Run folder**.
+3. Run a registration request to create a patient. Use the matching **Patient login** request to test login.
 
-This creates one patient with no insurance, one on BASIC and one on GOLD.
+The collection has sample registrations for no insurance, BASIC, and GOLD plans. Re-running a registration for an existing email returns `EMAIL_EXISTS`.
 
 ## 8. Run the web app
 
-1. Open the `webapp/` project in your IDE (NetBeans, IntelliJ or Eclipse).
-2. Deploy it to Tomcat 10.x and start Tomcat.
-3. Open `http://localhost:8080/` and log in with a test patient.
+Use JDK 25 (LTS), Maven 3.9.15 or newer, and Tomcat 10.1.x. In PowerShell, from the repository root, set `JAVA_HOME` to your JDK 25 installation and build the WAR:
 
-All five services and MySQL must be running first.
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-25"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+mvn clean package
+```
+
+Deploy and start Tomcat (replace the path with your Tomcat installation):
+
+```powershell
+$env:CATALINA_HOME = "C:\path\to\apache-tomcat-10.1.x"
+$env:CATALINA_BASE = $env:CATALINA_HOME
+Copy-Item .\target\medibook.war "$env:CATALINA_HOME\webapps\medibook.war" -Force
+& "$env:CATALINA_HOME\bin\startup.bat"
+```
+
+In separate PowerShell terminals, start MySQL and the two services needed for registration and login:
+
+```powershell
+.\.venv\Scripts\python.exe services\billing\app.py
+```
+
+```powershell
+.\.venv\Scripts\python.exe services\patient\app.py
+```
+
+Open `http://localhost:8080/medibook/register.jsp` to create a patient, then `http://localhost:8080/medibook/login.jsp` to sign in. Patient registration and login travel through the Java servlets to the Patient Service (`POST /api/patients/register` and `POST /api/patients/login`). The Patient Service stores password hashes in MySQL and checks selected insurance plans through Billing (`GET /api/billing/plans/{plan_code}`). The service URLs default to `http://localhost:5004` and `http://localhost:5003`; override them with `PATIENT_SERVICE_URL` or `BILLING_SERVICE_URL` if needed.
+
+### Changes in this update
+
+- Set the Maven compiler target to Java 25 LTS.
+- Connected the registration and login forms to the Patient Service and added a patient welcome page after login.
+- Implemented patient registration/login with validation, hashed passwords, and MySQL persistence.
+- Implemented Billing's insurance-plan lookup required by registration.
+- Added the Patient login request to the Postman collection.
+- Added focused Patient and Billing API tests.
+
+Run the API tests from their service directories:
+
+```powershell
+cd services\patient
+..\..\.venv\Scripts\python.exe -m unittest -v
+cd ..\billing
+..\..\.venv\Scripts\python.exe -m unittest -v
+```
+
+The doctor, booking, and slots JSP pages are still placeholders.
 
 ## Team rules (from the project brief)
 

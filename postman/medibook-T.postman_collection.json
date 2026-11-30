@@ -113,6 +113,38 @@
                             }
                         }
                     }
+                },
+                {
+                    "name": "Patient login",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/login",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "login"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"mona@basic.com\",\n  \"password\": \"monayassir123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
                 }
             ]
         }

@@ -15,3 +15,5 @@ DB_CONFIG = {
     "password": os.getenv("DATABASE_USER_PASSWORD"), 
     "database": os.getenv("DATABASE_NAME"),
 }
+
+BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL", "http://localhost:5003")
