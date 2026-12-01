@@ -41,7 +41,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"name\": \"Hossam Hataba Akram\",\n  \"email\": \"hoss@noinsurance,.com\",\n  \"phone\": \"01011111111\",\n  \"password\": \"hossarakmhataba\"\n}",
+                            "raw": "{\n  \"name\": \"Hossam Hataba Akram\",\n  \"email\": \"hoss@noinsurance.com\",\n  \"phone\": \"01011111111\",\n  \"password\": \"hossarakmhataba\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
