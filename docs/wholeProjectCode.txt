@@ -1,0 +1,1873 @@
+medibook-T.postman_collection.json
+
+{
+    "info": {
+        "name": "medibook-T",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+        "description": "MediBook-T collection. A Predefined postman requests for testing the different endpoints"
+    },
+    "variable": [
+        {
+            "key": "patient_url",
+            "value": "http://localhost:5004"
+        },
+        {
+            "key": "patient_id",
+            "value": "1"
+        }
+    ],
+    "item": [
+        {
+            "name": "Adding The Patients Sample Data",
+            "item": [
+                {
+                    "name": "Register - no insurance",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Hossam Hataba Akram\",\n  \"email\": \"hoss@noinsurance,.com\",\n  \"phone\": \"01011111111\",\n  \"password\": \"hossarakmhataba\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - BASIC plan",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Mona Yassir\",\n  \"email\": \"mona@basic.com\",\n  \"phone\": \"01022222222\",\n  \"password\": \"monayassir123\",\n  \"insurance_plan_code\": \"BASIC\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - GOLD plan",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Ahmed Mohammed\",\n  \"email\": \"ahmedmohammed@gold.com\",\n  \"phone\": \"01033333333\",\n  \"password\": \"ahmedmohamed\",\n  \"insurance_plan_code\": \"GOLD\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Patient login",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/login",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "login"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"mona@basic.com\",\n  \"password\": \"monayassir123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    ]
+}
+
+---------------------------------------------------------------------------------------------
+
+appointment/app.py
+
+from flask import Flask, request, jsonify
+import config
+app = Flask(__name__) 
+
+def get_db_connection():
+    return "Connected to db"
+
+
+
+
+@app.get("/health") 
+def get_health():
+    return jsonify({"service" : "appointments" , "status" : "UP"}) ,200
+
+
+
+
+
+if (__name__ == "__main__") :
+    app.run(config.SERVICE_PORT)
+
+
+------------------------------------
+
+billing/app.py
+
+from flask import Flask, request, jsonify
+import mysql.connector
+import config
+app = Flask(__name__) 
+
+def get_db_connection():
+    return mysql.connector.connect(**config.DB_CONFIG)
+
+
+def error_response(status, code, message):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+
+@app.get("/api/billing/plans/<string:plan_code>")
+def get_plan(plan_code):
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            """
+            SELECT plan_code, plan_name, coverage_percent, max_coverage
+            FROM insurance_plans
+            WHERE plan_code = %s
+            """,
+            (plan_code,),
+        )
+        plan = cursor.fetchone()
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error reading insurance plan: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the insurance plan")
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    if plan is None:
+        return error_response(404, "NOT_FOUND", f"Insurance plan {plan_code} not found")
+
+    plan["coverage_percent"] = float(plan["coverage_percent"])
+    plan["max_coverage"] = float(plan["max_coverage"])
+    return jsonify(plan), 200
+
+
+
+
+@app.get("/health") 
+def get_health():
+    return jsonify({"service" : "billing" , "status" : "UP"}) ,200
+
+
+
+
+
+if (__name__ == "__main__") :
+    app.run(port=config.SERVICE_PORT)
+
+
+-----------------------------------------------
+doctor/app.py
+
+from flask import Flask, request, jsonify
+import mysql.connector
+import config
+from datetime import datetime
+app = Flask(__name__) 
+
+def get_db_connection():
+    connection = mysql.connector.connect(**config.DB_CONFIG) # Unpacking the DB configurations
+    return connection
+
+def error_response(status, code, message):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+def slot_to_json(slot):
+    # Convert the TIME type
+    slot["start_time"] = (datetime.min + slot["start_time"]).strftime("%H:%M")
+    #  Convert the DATE type to datetime.date -> "YYYY-MM-DD"
+    slot["slot_date"] = slot["slot_date"].isoformat()    
+    # Note: Enum does not need to be converted as it is returned as a string
+    return slot
+    
+@app.errorhandler(404) 
+def handle_404(e): 
+    return error_response(404, "NOT_FOUND" , "Resource Not found")
+
+
+@app.errorhandler(405)
+def handle_405(e): 
+    return error_response(405, "METHOD_NOT_ALLOWED" ,"Method not allowed")
+
+@app.errorhandler(500) 
+def handle_500(e):
+    return error_response(500, "INTERNAL_ERROR", "Unexpected server error")
+
+
+
+@app.get("/api/doctors" ) 
+def get_all_doctors():
+    specialty = request.args.get("specialty")  # getting the optional specialty attribute
+    #  Writing the SQL query
+    sql_query = "SELECT doctor_id, name, specialty, consultation_fee, room  FROM doctors"
+    db_conn = None
+    params =[]
+    # Execute the query
+    if specialty: 
+        sql_query+=" WHERE specialty = %s"
+        params.append(specialty)
+    
+    try:
+        #  Establish the db connection
+        db_conn = get_db_connection() 
+        #  Getting the cursor for parametrized SQL
+        cursor = db_conn.cursor(dictionary=True )
+        cursor.execute(sql_query,params)
+         #  fetching the doctors
+        doctors= cursor.fetchall()
+        cursor.close()
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error in get_all_doctors: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read doctors from the database")
+    finally:
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.close()
+            
+    for doctor in doctors: 
+        doctor["consultation_fee"] = float(doctor["consultation_fee"])
+    #  returning the doctor list
+    return jsonify(doctors),200
+
+@app.get("/api/doctors/<int:doctor_id>")
+def get_doctor(doctor_id):
+     #  Writing the SQL query
+    sql_query = "SELECT doctor_id, name, specialty, consultation_fee, room  FROM doctors WHERE doctor_id = %s"
+    db_conn = None   
+    params=[doctor_id]     
+    try:
+    #  Establish the db connection
+        db_conn = get_db_connection() 
+    #  Getting the cursor for parametrized SQL
+        cursor = db_conn.cursor(dictionary=True )
+        cursor.execute(sql_query,params)
+    #  fetching the doctors
+        doctor = cursor.fetchone()
+        cursor.close()
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error in get_doctor: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the doctor from the database")
+    finally:
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.close()
+            
+    if doctor is None : 
+        return error_response(404 , "NOT_FOUND" , f"Doctor {doctor_id} not found")
+      
+    doctor["consultation_fee"] = float(doctor["consultation_fee"])
+    #  returning the doctor list
+    return jsonify(doctor),200
+
+@app.get("/api/doctors/<int:doctor_id>/slots")
+def get_slots_sorted_by_date(doctor_id):
+    date = request.args.get("date")          
+    if date:
+        try:
+            datetime.strptime(date, "%Y-%m-%d")      # validates the format
+        except ValueError:
+            return error_response(400, "VALIDATION_ERROR", "date must be in YYYY-MM-DD format")
+
+    doctor_select_query = "SELECT doctor_id FROM doctors WHERE doctor_id = %s"
+    slots_select_query ="SELECT slot_id, doctor_id, slot_date, start_time, status FROM slots WHERE doctor_id = %s AND status = 'AVAILABLE'"
+    params =  [doctor_id]
+    if date :
+        slots_select_query += " AND slot_date = %s"
+        params.append(date)
+    slots_select_query += " ORDER BY slot_date ASC, start_time ASC"
+    db_conn = None 
+
+    try :
+        db_conn = get_db_connection() 
+        cursor = db_conn.cursor(dictionary= True) 
+        #  Checking if the doctor exist
+        cursor.execute(doctor_select_query,[doctor_id])
+        if not cursor.fetchone() : 
+           cursor.close()
+           return error_response(404,"NOT_FOUND", f"Doctor {doctor_id} not found")
+        
+        
+        cursor.execute(slots_select_query, params)
+        slots = cursor.fetchall()
+        cursor.close()
+    except mysql.connector.Error as exc :
+        app.logger.error("Database error in get_slots_sorted_by_date: %s" , exc)
+        return error_response(503 , "SERVICE_UNAVAILABLE","Could not read the slots from the database")
+    finally : 
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.close()
+    
+    for slot in slots: 
+        slot = slot_to_json(slot)
+        
+    return jsonify(slots), 200       
+        
+        
+
+@app.get("/api/slots/<int:slot_id>")
+def get_slot(slot_id):
+    sql_query = "SELECT slot_id, doctor_id, slot_date, start_time, status FROM slots WHERE slot_id = %s"
+    db_conn = None 
+    params =[slot_id] 
+    try:
+        db_conn =get_db_connection()
+        cursor = db_conn.cursor(dictionary=True) 
+        cursor.execute(sql_query, params)
+        slot = cursor.fetchone()
+        cursor.close()
+    except mysql.connector.Error as exc: 
+        app.logger.error("Database error in get_slot: %s" , exc)
+        return error_response(503 , "SERVICE_UNAVAILABLE","Could not read the slot from the database")
+    finally: 
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.close()
+    
+    if slot is None: 
+        return error_response(404, "NOT_FOUND", f"Slot {slot_id} not found")
+    
+
+    return jsonify(slot_to_json(slot)),200
+
+def change_slot_status(current_status,target_status,slot_id,conflict_code , conflict_message):
+    update_query ="UPDATE slots SET status = %s  WHERE slot_id = %s AND status = %s"
+    select_query = "SELECT slot_id, doctor_id, slot_date, start_time, status FROM slots WHERE slot_id = %s"
+    update_params = [target_status,slot_id,current_status]
+    select_params =[slot_id]
+    db_conn = None
+    try:
+        db_conn =get_db_connection()
+        cursor = db_conn.cursor(dictionary=True)
+        cursor.execute(update_query,update_params)
+        db_conn.commit()
+        is_updated = cursor.rowcount == 1
+        #  Reading the current status of the slot
+        cursor.execute(select_query,select_params)
+        slot = cursor.fetchone()
+        cursor.close()
+    except mysql.connector.Error as exc: 
+        app.logger.error("Database error in change_slot_status: %s", exc)
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.rollback()
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not update slot in the database")
+    
+    finally : 
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.close()
+            
+    if slot is None:
+        return error_response(404, "NOT_FOUND",f"Slot {slot_id} not found")
+
+    if not is_updated:
+        return error_response(409, conflict_code, conflict_message)
+
+    else: 
+        return jsonify(slot_to_json(slot)),200
+
+    
+@app.put("/api/slots/<int:slot_id>/reserve")
+def reserve_slot(slot_id) :
+  return change_slot_status(slot_id=slot_id,
+                            current_status='AVAILABLE' , 
+                            target_status='BOOKED' 
+                            ,conflict_code="SLOT_NOT_AVAILABLE", 
+                            conflict_message=f"Slot {slot_id} is already booked")
+    
+        
+
+
+@app.put("/api/slots/<int:slot_id>/release")
+def release_slot(slot_id):
+   return change_slot_status(slot_id= slot_id,current_status='BOOKED' , 
+                             target_status='AVAILABLE', conflict_code="INVALID_STATUS",
+                             conflict_message= f"Slot {slot_id} is not booked")
+
+@app.get("/health") 
+def get_health():
+    return jsonify({"service" : "doctors" , "status" : "UP"}) ,200
+
+
+
+
+if (__name__ == "__main__") :
+    app.run(port = config.SERVICE_PORT)
+
+--------------------------------------------------
+
+notification/app.py
+
+from flask import Flask, request, jsonify
+import config
+app = Flask(__name__) 
+
+def get_db_connection():
+    return "Connected to db"
+
+
+
+
+@app.get("/health") 
+def get_health():
+    return jsonify({"service" : "notifications" , "status" : "UP"}) ,200
+
+
+
+
+if (__name__ == "__main__") :
+    app.run(config.SERVICE_PORT)
+
+
+--------------------------------------------------
+
+patient/app.py
+
+from urllib.parse import quote
+
+from flask import Flask, jsonify, request
+import mysql.connector
+import requests
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import config
+
+app = Flask(__name__)
+
+
+def get_db_connection():
+    return mysql.connector.connect(**config.DB_CONFIG)
+
+
+def error_response(status, code, message):
+    return jsonify({"error": {"code": code, "message": message}}), status
+
+
+def read_json_body():
+    if not request.is_json:
+        return None
+    body = request.get_json(silent=True)
+    return body if isinstance(body, dict) else None
+
+
+def validate_registration(body):
+    name = body.get("name")
+    email = body.get("email")
+    phone = body.get("phone")
+    password = body.get("password")
+    plan_code = body.get("insurance_plan_code") or None
+
+    if not isinstance(name, str) or not name.strip():
+        return None, "Name is required"
+    if not isinstance(email, str) or "@" not in email:
+        return None, "A valid email is required"
+    if not isinstance(phone, str) or len(phone) != 11 or not phone.startswith("01") or not phone.isdigit():
+        return None, "Phone must be 11 digits starting with 01"
+    if not isinstance(password, str) or len(password) < 6:
+        return None, "Password must be at least 6 characters"
+    if plan_code is not None and (not isinstance(plan_code, str) or not plan_code.strip()):
+        return None, "Insurance plan code is invalid"
+
+    return {
+        "name": name.strip(),
+        "email": email.strip(),
+        "phone": phone,
+        "password": password,
+        "insurance_plan_code": plan_code.strip() if plan_code else None,
+    }, None
+
+
+@app.get("/health")
+def get_health():
+    return jsonify({"service": "patients", "status": "UP"}), 200
+
+
+@app.post("/api/patients/register")
+def register_patient():
+    body = read_json_body()
+    if body is None:
+        return error_response(400, "VALIDATION_ERROR", "A JSON request body is required")
+
+    patient, validation_error = validate_registration(body)
+    if validation_error:
+        return error_response(400, "VALIDATION_ERROR", validation_error)
+
+    plan_code = patient["insurance_plan_code"]
+    if plan_code:
+        try:
+            response = requests.get(
+                f"{config.BILLING_SERVICE_URL}/api/billing/plans/{quote(plan_code, safe='')}",
+                timeout=3,
+            )
+        except requests.RequestException as exc:
+            app.logger.error("Billing service unavailable during registration: %s", exc)
+            return error_response(503, "SERVICE_UNAVAILABLE", "Could not verify the insurance plan")
+        if response.status_code == 404:
+            return error_response(400, "VALIDATION_ERROR", "Insurance plan was not found")
+        if response.status_code != 200:
+            app.logger.error("Billing service returned HTTP %s while validating a plan", response.status_code)
+            return error_response(503, "SERVICE_UNAVAILABLE", "Could not verify the insurance plan")
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            """
+            INSERT INTO patients (name, email, phone, password_hash, insurance_plan_code)
+            VALUES (%s, %s, %s, %s, %s)
+            """,
+            (
+                patient["name"],
+                patient["email"],
+                patient["phone"],
+                generate_password_hash(patient["password"]),
+                patient["insurance_plan_code"],
+            ),
+        )
+        patient_id = cursor.lastrowid
+        connection.commit()
+    except mysql.connector.IntegrityError as exc:
+        if exc.errno == 1062:
+            return error_response(409, "EMAIL_EXISTS", "An account with this email already exists")
+        app.logger.error("Database error registering patient: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not create the patient account")
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error registering patient: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not create the patient account")
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    return jsonify({
+        "patient_id": patient_id,
+        "name": patient["name"],
+        "email": patient["email"],
+        "phone": patient["phone"],
+        "insurance_plan_code": patient["insurance_plan_code"],
+        "completed_visits": 0,
+    }), 201
+
+
+@app.post("/api/patients/login")
+def login_patient():
+    body = read_json_body()
+    if body is None:
+        return error_response(400, "VALIDATION_ERROR", "A JSON request body is required")
+
+    email = body.get("email")
+    password = body.get("password")
+    if not isinstance(email, str) or "@" not in email or not isinstance(password, str) or not password:
+        return error_response(400, "VALIDATION_ERROR", "Email and password are required")
+
+    connection = None
+    cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT patient_id, name, password_hash FROM patients WHERE email = %s",
+            (email.strip(),),
+        )
+        patient = cursor.fetchone()
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error logging in patient: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not log in")
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+    if patient is None or not check_password_hash(patient["password_hash"], password):
+        return error_response(401, "INVALID_CREDENTIALS", "Email or password is incorrect")
+
+    return jsonify({"patient_id": patient["patient_id"], "name": patient["name"]}), 200
+
+
+if __name__ == "__main__":
+    app.run(port=config.SERVICE_PORT)
+
+----------------------------------------------------------------------
+patient/config.py
+
+import os 
+from dotenv import load_dotenv
+# Patients Service - configuration (port 5004).
+# This service calls no other service, so there are no service URLs here.
+
+load_dotenv() 
+
+TEAM_NUMBER = "16"
+
+SERVICE_PORT = 5004
+
+DB_CONFIG = {
+    "host": os.getenv("DATABASE_HOST"),
+    "user": os.getenv("DATABASE_USER_NAME"),
+    "password": os.getenv("DATABASE_USER_PASSWORD"), 
+    "database": os.getenv("DATABASE_NAME"),
+}
+
+BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL", "http://localhost:5003")
+
+
+---------------------------------------------------------
+ patient/specs.md
+
+# Patient Service
+
+|                                |                                                                |
+| ------------------------------ | -------------------------------------------------------------- |
+| **Port**                 | 5004                                                           |
+| **Tech**                 | Python / Flask + MySQL (`clinic_system`)                     |
+| **Owns tables**          | `patients`                                                   |
+| **Calls other services** | Billing (plan check), Appointment (patient history)            |
+| **Called by**            | JSP app, Appointment, Billing, Notification                    |
+| **Phase**                | 1 (register, login, profile, visits); 3 (`.../appointments`) |
+
+Manages patient accounts, login and visit history.
+
+## Database table
+
+```sql
+CREATE TABLE patients (
+  patient_id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100) NOT NULL,
+  email VARCHAR(100) NOT NULL UNIQUE,
+  phone VARCHAR(20) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  insurance_plan_code VARCHAR(20) NULL,   -- NULL = no insurance
+  completed_visits INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+```
+
+Do **not** insert patients with SQL. Create them through `POST /api/patients/register` so passwords are hashed. Create at least 3 test patients: one with no insurance, one on `BASIC`, one on `GOLD`.
+
+## Endpoints
+
+| Method | Path                                        | Body / returns                                                                                                     | Errors                           |
+| ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------- |
+| POST   | `/api/patients/register`                  | Body: `name`, `email`, `phone`, `password`, `insurance_plan_code` (optional). Returns 201 + the patient. | 400, 409 `EMAIL_EXISTS`, 503   |
+| POST   | `/api/patients/login`                     | Body: `email`, `password`. Returns `{"patient_id": 3, "name": "..."}`.                                       | 400, 401 `INVALID_CREDENTIALS` |
+| GET    | `/api/patients/{patient_id}`              | Profile: id, name, email, phone, `insurance_plan_code`, `completed_visits`                                     | 404                              |
+| GET    | `/api/patients/{patient_id}/appointments` | Profile + list of appointments, obtained by calling the Appointment Service                                        | 404, 503                         |
+| PUT    | `/api/patients/{patient_id}/visits`       | Adds 1 to `completed_visits`. Called by the Appointment Service only.                                            | 404                              |
+| GET    | `/health`                                 | `{"service": "patient", "status": "UP"}` _(service name inferred; the PDF only shows `billing`)_             | none                             |
+
+## Validation on register
+
+- `name` not empty
+- `email` contains `@`
+- `phone` is 11 digits starting with `01`
+- `password` at least 6 characters
+- If `insurance_plan_code` is given, verify it by calling Billing `GET /api/billing/plans/{plan_code}`. If the plan is not found, return **400**. If Billing is down, return **503**.
+
+## Security rules
+
+- Store passwords with `werkzeug.security.generate_password_hash`; verify with `check_password_hash`.
+- **Never** return `password_hash` in any response.
+
+## Service calls
+
+> Note: the PDF only says which services are called; the exact endpoints below are inferred from the other services' specs.
+
+| Calls              | Endpoint                                  | Why                                     |
+| ------------------ | ----------------------------------------- | --------------------------------------- |
+| Billing (5003)     | `GET /api/billing/plans/{plan_code}`    | Validate insurance plan on register     |
+| Appointment (5001) | `GET /api/appointments?patient_id={id}` | Build the patient's appointment history |
+
+## Common rules (apply to every service)
+
+1. Each service owns its tables: run SQL only on your own tables and get other services' data by calling their APIs (reading another service's table directly loses the marks for that endpoint). Parameterized SQL only (`cursor.execute(sql, params)`). Every error case listed in a spec must return the matching status and error code.
+2. Every response is JSON. Money = number rounded to 2 decimals; dates `YYYY-MM-DD`; times `HH:MM`.
+3. Error format and statuses:
+   ```json
+   {"error": {"code": "SLOT_NOT_AVAILABLE", "message": "Slot 12 is already booked"}}
+   ```
+   | Status    | When                                                         |
+   | --------- | ------------------------------------------------------------ |
+   | 200 / 201 | OK / created                                                 |
+   | 400       | `VALIDATION_ERROR`                                         |
+   | 401       | `INVALID_CREDENTIALS`                                      |
+   | 404       | `NOT_FOUND`                                                |
+   | 409       | `SLOT_NOT_AVAILABLE`, `EMAIL_EXISTS`, `INVALID_STATUS` |
+   | 503       | `SERVICE_UNAVAILABLE`                                      |
+4. `GET /health` on every service.
+5. Inter-service calls use `requests` with `timeout=3`; never crash, never return an HTML error page.
+6. Service URLs and DB settings live in one `config.py`.
+7. Call `conn.commit()` after every `INSERT` / `UPDATE`.
+
+
+
+-------------------------------------------------------------
+patient/test_app.py
+
+import unittest
+from unittest.mock import MagicMock, patch
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+import app
+
+
+class PatientAuthTests(unittest.TestCase):
+    def setUp(self):
+        self.client = app.app.test_client()
+
+    def test_registration_rejects_invalid_phone_without_database_access(self):
+        with patch.object(app, "get_db_connection") as get_connection:
+            response = self.client.post(
+                "/api/patients/register",
+                json={
+                    "name": "Test Patient",
+                    "email": "patient@example.com",
+                    "phone": "123",
+                    "password": "securepass",
+                },
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.get_json()["error"]["code"], "VALIDATION_ERROR")
+        get_connection.assert_not_called()
+
+    def test_registration_hashes_password_and_returns_created_patient(self):
+        cursor = MagicMock()
+        cursor.lastrowid = 42
+        connection = MagicMock()
+        connection.cursor.return_value = cursor
+
+        with patch.object(app, "get_db_connection", return_value=connection):
+            response = self.client.post(
+                "/api/patients/register",
+                json={
+                    "name": "Test Patient",
+                    "email": "patient@example.com",
+                    "phone": "01012345678",
+                    "password": "securepass",
+                },
+            )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json()["patient_id"], 42)
+        self.assertNotIn("password_hash", response.get_json())
+        stored_hash = cursor.execute.call_args.args[1][3]
+        self.assertTrue(check_password_hash(stored_hash, "securepass"))
+        connection.commit.assert_called_once()
+
+    def test_login_returns_patient_id_and_name_without_password_hash(self):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = {
+            "patient_id": 42,
+            "name": "Test Patient",
+            "password_hash": generate_password_hash("securepass"),
+        }
+        connection = MagicMock()
+        connection.cursor.return_value = cursor
+
+        with patch.object(app, "get_db_connection", return_value=connection):
+            response = self.client.post(
+                "/api/patients/login",
+                json={"email": "patient@example.com", "password": "securepass"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.get_json(),
+            {"patient_id": 42, "name": "Test Patient"},
+        )
+
+    def test_login_rejects_wrong_password(self):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = {
+            "patient_id": 42,
+            "name": "Test Patient",
+            "password_hash": generate_password_hash("securepass"),
+        }
+        connection = MagicMock()
+        connection.cursor.return_value = cursor
+
+        with patch.object(app, "get_db_connection", return_value=connection):
+            response = self.client.post(
+                "/api/patients/login",
+                json={"email": "patient@example.com", "password": "wrongpass"},
+            )
+
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.get_json()["error"]["code"], "INVALID_CREDENTIALS")
+
+
+if __name__ == "__main__":
+    unittest.main()
+-----------------------------------------------------
+
+medibook/patientApi.java
+
+package medibook;
+
+public final class PatientApi {
+    private PatientApi() {
+    }
+
+    public static String escapeHtml(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        StringBuilder escaped = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char character = value.charAt(i);
+            switch (character) {
+                case '&':
+                    escaped.append("&amp;");
+                    break;
+                case '<':
+                    escaped.append("&lt;");
+                    break;
+                case '>':
+                    escaped.append("&gt;");
+                    break;
+                case '"':
+                    escaped.append("&quot;");
+                    break;
+                case '\'':
+                    escaped.append("&#39;");
+                    break;
+                default:
+                    escaped.append(character);
+            }
+        }
+        return escaped.toString();
+    }
+}
+
+-------------------------------------------------
+
+medibook/patientAuthServlet.java
+
+package medibook;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@WebServlet(urlPatterns = {"/login", "/register"})
+public final class PatientAuthServlet extends HttpServlet {
+    private static final long serialVersionUID = 1L;
+    private static final String PATIENT_SERVICE_URL =
+            System.getenv().getOrDefault("PATIENT_SERVICE_URL", "http://localhost:5004");
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final HttpClient HTTP = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(3))
+            .build();
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        request.setCharacterEncoding("UTF-8");
+        if ("/register".equals(request.getServletPath())) {
+            register(request, response);
+        } else {
+            login(request, response);
+        }
+    }
+
+    private void register(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("name", request.getParameter("name"));
+        form.put("email", request.getParameter("email"));
+        form.put("phone", request.getParameter("phone"));
+        form.put("password", request.getParameter("password"));
+        String plan = request.getParameter("insurance_plan_code");
+        if (plan != null && !plan.isBlank()) {
+            form.put("insurance_plan_code", plan);
+        }
+
+        try {
+            ApiResponse result = callPatientService("/api/patients/register", form);
+            if (result.statusCode() == HttpServletResponse.SC_CREATED) {
+                response.sendRedirect(request.getContextPath() + "/login.jsp?registered=1");
+                return;
+            }
+            request.setAttribute("error", errorMessage(result, "Registration failed"));
+        } catch (IOException ex) {
+            getServletContext().log("Patient registration service request failed", ex);
+            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            getServletContext().log("Patient registration service request was interrupted", ex);
+            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+        } catch (IllegalArgumentException ex) {
+            getServletContext().log("Invalid patient service URL", ex);
+            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+        }
+
+        request.setAttribute("form_name", form.get("name"));
+        request.setAttribute("form_email", form.get("email"));
+        request.setAttribute("form_phone", form.get("phone"));
+        request.setAttribute("form_plan", plan == null ? "" : plan);
+        request.getRequestDispatcher("/register.jsp").forward(request, response);
+    }
+
+    private void login(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("email", request.getParameter("email"));
+        form.put("password", request.getParameter("password"));
+
+        try {
+            ApiResponse result = callPatientService("/api/patients/login", form);
+            if (result.statusCode() == HttpServletResponse.SC_OK) {
+                JsonNode patientId = result.body().path("patient_id");
+                JsonNode patientName = result.body().path("name");
+                if (!patientId.canConvertToInt() || !patientName.isTextual()) {
+                    getServletContext().log("Patient login service returned an invalid response");
+                    request.setAttribute("error", "Patient service returned an invalid response.");
+                } else {
+                    HttpSession session = request.getSession(true);
+                    request.changeSessionId();
+                    session.setAttribute("patientId", patientId.intValue());
+                    session.setAttribute("patientName", patientName.textValue());
+                    response.sendRedirect(request.getContextPath() + "/index.jsp");
+                    return;
+                }
+            } else {
+                request.setAttribute("error", errorMessage(result, "Login failed"));
+            }
+        } catch (IOException ex) {
+            getServletContext().log("Patient login service request failed", ex);
+            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            getServletContext().log("Patient login service request was interrupted", ex);
+            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+        } catch (IllegalArgumentException ex) {
+            getServletContext().log("Invalid patient service URL", ex);
+            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+        }
+
+        request.setAttribute("form_email", form.get("email"));
+        request.getRequestDispatcher("/login.jsp").forward(request, response);
+    }
+
+    private ApiResponse callPatientService(String path, Map<String, String> body)
+            throws IOException, InterruptedException {
+        String serviceUrl = PATIENT_SERVICE_URL.endsWith("/")
+                ? PATIENT_SERVICE_URL.substring(0, PATIENT_SERVICE_URL.length() - 1)
+                : PATIENT_SERVICE_URL;
+        HttpRequest serviceRequest = HttpRequest.newBuilder()
+                .uri(URI.create(serviceUrl + path))
+                .timeout(Duration.ofSeconds(3))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)))
+                .build();
+        HttpResponse<String> serviceResponse = HTTP.send(
+                serviceRequest, HttpResponse.BodyHandlers.ofString());
+        JsonNode bodyJson = JSON.readTree(serviceResponse.body());
+        if (bodyJson == null || !bodyJson.isObject()) {
+            throw new IOException("Patient service returned a non-JSON response");
+        }
+        return new ApiResponse(serviceResponse.statusCode(), bodyJson);
+    }
+
+    private String errorMessage(ApiResponse result, String fallback) {
+        String message = result.body().path("error").path("message").asText();
+        return message.isBlank() ? fallback : message;
+    }
+
+    private record ApiResponse(int statusCode, JsonNode body) {
+    }
+}
+
+
+-------------------------------------------------------------------------
+target/classes/medibook
+patientApi.class
+
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+package medibook;
+
+public final class PatientApi {
+   private PatientApi() {
+   }
+
+   public static String escapeHtml(String value) {
+      if (value == null) {
+         return "";
+      } else {
+         StringBuilder escaped = new StringBuilder(value.length());
+
+         for(int i = 0; i < value.length(); ++i) {
+            char character = value.charAt(i);
+            switch (character) {
+               case '"':
+                  escaped.append("&quot;");
+                  break;
+               case '&':
+                  escaped.append("&amp;");
+                  break;
+               case '\'':
+                  escaped.append("&#39;");
+                  break;
+               case '<':
+                  escaped.append("&lt;");
+                  break;
+               case '>':
+                  escaped.append("&gt;");
+                  break;
+               default:
+                  escaped.append(character);
+            }
+         }
+
+         return escaped.toString();
+      }
+   }
+}
+
+
+--------------------------------------------------------
+target/classes/medibook/patientAuthServlet.class
+
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+package medibook;
+
+public final class PatientApi {
+   private PatientApi() {
+   }
+
+   public static String escapeHtml(String value) {
+      if (value == null) {
+         return "";
+      } else {
+         StringBuilder escaped = new StringBuilder(value.length());
+
+         for(int i = 0; i < value.length(); ++i) {
+            char character = value.charAt(i);
+            switch (character) {
+               case '"':
+                  escaped.append("&quot;");
+                  break;
+               case '&':
+                  escaped.append("&amp;");
+                  break;
+               case '\'':
+                  escaped.append("&#39;");
+                  break;
+               case '<':
+                  escaped.append("&lt;");
+                  break;
+               case '>':
+                  escaped.append("&gt;");
+                  break;
+               default:
+                  escaped.append(character);
+            }
+         }
+
+         return escaped.toString();
+      }
+   }
+}
+
+
+-------------------------------------------------
+target/classes/medibook/patientAuthServlet$ApiResponse.class
+
+// Source code is decompiled from a .class file using FernFlower decompiler (from Intellij IDEA).
+package medibook;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@WebServlet(
+   urlPatterns = {"/login", "/register"}
+)
+public final class PatientAuthServlet extends HttpServlet {
+   private static final long serialVersionUID = 1L;
+   private static final String PATIENT_SERVICE_URL = (String)System.getenv().getOrDefault("PATIENT_SERVICE_URL", "http://localhost:5004");
+   private static final ObjectMapper JSON = new ObjectMapper();
+   private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3L)).build();
+
+   public PatientAuthServlet() {
+   }
+
+   protected void doPost(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+      request.setCharacterEncoding("UTF-8");
+      if ("/register".equals(request.getServletPath())) {
+         this.register(request, response);
+      } else {
+         this.login(request, response);
+      }
+
+   }
+
+   private void register(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+      Map<String, String> form = new LinkedHashMap();
+      form.put("name", request.getParameter("name"));
+      form.put("email", request.getParameter("email"));
+      form.put("phone", request.getParameter("phone"));
+      form.put("password", request.getParameter("password"));
+      String plan = request.getParameter("insurance_plan_code");
+      if (plan != null && !plan.isBlank()) {
+         form.put("insurance_plan_code", plan);
+      }
+
+      try {
+         ApiResponse result = this.callPatientService("/api/patients/register", form);
+         if (result.statusCode() == 201) {
+            response.sendRedirect(request.getContextPath() + "/login.jsp?registered=1");
+            return;
+         }
+
+         request.setAttribute("error", this.errorMessage(result, "Registration failed"));
+      } catch (IOException ex) {
+         this.getServletContext().log("Patient registration service request failed", ex);
+         request.setAttribute("error", "Patient service is unavailable. Please try again.");
+      } catch (InterruptedException ex) {
+         Thread.currentThread().interrupt();
+         this.getServletContext().log("Patient registration service request was interrupted", ex);
+         request.setAttribute("error", "Patient service is unavailable. Please try again.");
+      } catch (IllegalArgumentException ex) {
+         this.getServletContext().log("Invalid patient service URL", ex);
+         request.setAttribute("error", "Patient service is unavailable. Please try again.");
+      }
+
+      request.setAttribute("form_name", form.get("name"));
+      request.setAttribute("form_email", form.get("email"));
+      request.setAttribute("form_phone", form.get("phone"));
+      request.setAttribute("form_plan", plan == null ? "" : plan);
+      request.getRequestDispatcher("/register.jsp").forward(request, response);
+   }
+
+   private void login(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+      Map<String, String> form = new LinkedHashMap();
+      form.put("email", request.getParameter("email"));
+      form.put("password", request.getParameter("password"));
+
+      try {
+         ApiResponse result = this.callPatientService("/api/patients/login", form);
+         if (result.statusCode() == 200) {
+            JsonNode patientId = result.body().path("patient_id");
+            JsonNode patientName = result.body().path("name");
+            if (patientId.canConvertToInt() && patientName.isTextual()) {
+               HttpSession session = request.getSession(true);
+               request.changeSessionId();
+               session.setAttribute("patientId", patientId.intValue());
+               session.setAttribute("patientName", patientName.textValue());
+               response.sendRedirect(request.getContextPath() + "/index.jsp");
+               return;
+            }
+
+            this.getServletContext().log("Patient login service returned an invalid response");
+            request.setAttribute("error", "Patient service returned an invalid response.");
+         } else {
+            request.setAttribute("error", this.errorMessage(result, "Login failed"));
+         }
+      } catch (IOException ex) {
+         this.getServletContext().log("Patient login service request failed", ex);
+         request.setAttribute("error", "Patient service is unavailable. Please try again.");
+      } catch (InterruptedException ex) {
+         Thread.currentThread().interrupt();
+         this.getServletContext().log("Patient login service request was interrupted", ex);
+         request.setAttribute("error", "Patient service is unavailable. Please try again.");
+      } catch (IllegalArgumentException ex) {
+         this.getServletContext().log("Invalid patient service URL", ex);
+         request.setAttribute("error", "Patient service is unavailable. Please try again.");
+      }
+
+      request.setAttribute("form_email", form.get("email"));
+      request.getRequestDispatcher("/login.jsp").forward(request, response);
+   }
+
+   private ApiResponse callPatientService(String path, Map<String, String> body) throws IOException, InterruptedException {
+      String serviceUrl = PATIENT_SERVICE_URL.endsWith("/") ? PATIENT_SERVICE_URL.substring(0, PATIENT_SERVICE_URL.length() - 1) : PATIENT_SERVICE_URL;
+      HttpRequest serviceRequest = HttpRequest.newBuilder().uri(URI.create(serviceUrl + path)).timeout(Duration.ofSeconds(3L)).header("Content-Type", "application/json").POST(BodyPublishers.ofString(JSON.writeValueAsString(body))).build();
+      HttpResponse<String> serviceResponse = HTTP.send(serviceRequest, BodyHandlers.ofString());
+      JsonNode bodyJson = JSON.readTree((String)serviceResponse.body());
+      if (bodyJson != null && bodyJson.isObject()) {
+         return new ApiResponse(serviceResponse.statusCode(), bodyJson);
+      } else {
+         throw new IOException("Patient service returned a non-JSON response");
+      }
+   }
+
+   private String errorMessage(ApiResponse result, String fallback) {
+      String message = result.body().path("error").path("message").asText();
+      return message.isBlank() ? fallback : message;
+   }
+
+   private static record ApiResponse(int statusCode, JsonNode body) {
+   }
+}
+
+
+---------------------------------------------------
+
+webapp/
+
+index.jsp
+
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="medibook.PatientApi" %>
+<%
+    if (session.getAttribute("patientId") == null) {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
+        return;
+    }
+    Object name = session.getAttribute("patientName");
+    String patientName = name == null ? "Patient" : PatientApi.escapeHtml(name.toString());
+    String ctx = request.getContextPath();
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediBook-T</title>
+  <link rel="stylesheet" href="<%= ctx %>/css/auth.css">
+</head>
+<body>
+<main class="shell">
+  <section class="form-panel">
+    <div class="card">
+      <h1>Welcome, <%= patientName %></h1>
+      <p class="lead">You are signed in to your patient account.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
+
+--------------------------------------------------
+login.jsp
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="medibook.PatientApi" %>
+<%
+    // Already logged in? Skip the form.
+    if (session.getAttribute("patientId") != null) {
+        response.sendRedirect(request.getContextPath() + "/index.jsp");
+        return;
+    }
+    String error = (String) request.getAttribute("error");
+    String email = request.getAttribute("form_email") == null ? "" : (String) request.getAttribute("form_email");
+    boolean justRegistered = "1".equals(request.getParameter("registered"));
+    String ctx = request.getContextPath();
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in – MediBook-T</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<%= ctx %>/css/auth.css">
+</head>
+<body>
+<div class="shell">
+
+  <aside class="brand-panel">
+    <p class="brand-name">MediBook-T</p>
+    <div>
+      <h2 class="brand-line">Book your next visit.</h2>
+      <p class="brand-sub">Choose a doctor, pick a time slot, and get your confirmation by email and SMS.</p>
+    </div>
+    <ul class="slots" aria-hidden="true">
+      <li>10:00</li>
+      <li class="picked">10:30</li>
+      <li>11:00</li>
+      <li>11:30</li>
+    </ul>
+  </aside>
+
+  <main class="form-panel">
+    <div class="card">
+      <h1>Log in</h1>
+      <p class="lead">Use the email you registered with.</p>
+
+      <% if (justRegistered) { %>
+        <div class="alert ok" role="status">Account created. Log in to book an appointment.</div>
+      <% } %>
+      <% if (error != null) { %>
+        <div class="alert error" role="alert"><%= PatientApi.escapeHtml(error) %></div>
+      <% } %>
+
+      <form action="<%= ctx %>/login" method="post" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email"
+                 value="<%= PatientApi.escapeHtml(email) %>" required autofocus>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password"
+                 autocomplete="current-password" required>
+        </div>
+
+        <button class="btn" type="submit">Log in</button>
+      </form>
+
+      <p class="switch">New patient? <a href="<%= ctx %>/register.jsp">Create an account</a></p>
+    </div>
+  </main>
+
+</div>
+</body>
+</html>
+
+
+--------------------------------
+register.jsp
+
+<%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="medibook.PatientApi" %>
+<%!
+    // Read a repopulation value set by RegisterServlet after a failed attempt.
+    private static String val(jakarta.servlet.http.HttpServletRequest r, String key) {
+        Object o = r.getAttribute(key);
+        return o == null ? "" : PatientApi.escapeHtml(o.toString());
+    }
+
+    private static String sel(String current, String option) {
+        return option.equals(current) ? " selected" : "";
+    }
+%>
+<%
+    if (session.getAttribute("patientId") != null) {
+        response.sendRedirect(request.getContextPath() + "/index.jsp");
+        return;
+    }
+    String error = (String) request.getAttribute("error");
+    String plan = request.getAttribute("form_plan") == null ? "" : (String) request.getAttribute("form_plan");
+    String ctx = request.getContextPath();
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account – MediBook-T</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<%= ctx %>/css/auth.css">
+</head>
+<body>
+<div class="shell">
+
+  <aside class="brand-panel">
+    <p class="brand-name">MediBook-T</p>
+    <div>
+      <h2 class="brand-line">Book your next visit.</h2>
+      <p class="brand-sub">Choose a doctor, pick a time slot, and get your confirmation by email and SMS.</p>
+    </div>
+    <ul class="slots" aria-hidden="true">
+      <li>10:00</li>
+      <li class="picked">10:30</li>
+      <li>11:00</li>
+      <li>11:30</li>
+    </ul>
+  </aside>
+
+  <main class="form-panel">
+    <div class="card">
+      <h1>Create your account</h1>
+      <p class="lead">It takes a minute. You can book right after.</p>
+
+      <% if (error != null) { %>
+        <div class="alert error" role="alert"><%= PatientApi.escapeHtml(error) %></div>
+      <% } %>
+
+      <form action="<%= ctx %>/register" method="post">
+        <div class="field">
+          <label for="name">Full name</label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="100"
+                 value="<%= val(request, "form_name") %>" required autofocus>
+        </div>
+
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="100"
+                 value="<%= val(request, "form_email") %>" required>
+        </div>
+
+        <div class="field">
+          <label for="phone">Mobile number</label>
+          <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel"
+                 pattern="01[0-9]{9}" maxlength="11" placeholder=" "
+                 aria-describedby="phone-hint"
+                 title="11 digits, starting with 01"
+                 value="<%= val(request, "form_phone") %>" required>
+          <span class="hint" id="phone-hint">11 digits, starting with 01. Example: 01012345678</span>
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password"
+                 minlength="6" aria-describedby="pw-hint" required>
+          <span class="hint" id="pw-hint">At least 6 characters.</span>
+        </div>
+
+        <div class="field">
+          <label for="insurance_plan_code">Insurance plan</label>
+          <select id="insurance_plan_code" name="insurance_plan_code">
+            <option value=""<%= sel(plan, "") %>>No insurance</option>
+            <option value="BASIC"<%= sel(plan, "BASIC") %>>Basic Health</option>
+            <option value="GOLD"<%= sel(plan, "GOLD") %>>Gold Care</option>
+            <option value="STAFF"<%= sel(plan, "STAFF") %>>University Staff</option>
+          </select>
+        </div>
+
+        <button class="btn" type="submit">Create account</button>
+      </form>
+
+      <p class="switch">Already registered? <a href="<%= ctx %>/login.jsp">Log in</a></p>
+    </div>
+  </main>
+
+</div>
+</body>
+</html>
+
+--------------------------------------------------------------
+deliverables.txt
+
+for the postman collection -> create a script that 
+takes normal JSON bodies and convert them into raw json string.
+
+Phase 1 : 
+
+
+1. Database. [Done] 
+2. Sample-Data.[Done]
+3. Doctor & Schedule Service (all endpoints). [Done]
+4. Patient Service (register, login, profile, visits).
+5. Billing `GET /plans`. 
+6. /health endpoint on all 5 services. [Done]
+7. Four JSP files :  register , login , index ,slots.
+
+
+-- Dependencies needed 
+
+The PDF pins very few versions. Here is everything it names:
+
+| Dependency | Version in the PDF |
+|---|---|
+| Python | 3.8+ |
+| Flask (`flask`) | no version given |
+| `mysql-connector-python` | no version given |
+| `requests` | no version given |
+| `werkzeug` (password hashing) | no version given |
+| MySQL | 8.0 |
+| Apache Tomcat | 10.x |
+| Jakarta Servlets | Named without a version (the Jakarta namespace comes with Tomcat 10.x) |
+| `java.net.http.HttpClient` | built into Java, no version given |
+| Gson or `org.json` | either one, no version given |
+
+
+------------------------------------------------------------------------
+pom.xml
+
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>medibook</groupId>
+  <artifactId>medibook-webapp</artifactId>
+  <version>1.0-SNAPSHOT</version>
+  <packaging>war</packaging>
+
+  <properties>
+    <maven.compiler.release>25</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.23.0</version>
+    </dependency>
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>6.0.0</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <finalName>medibook</finalName>
+    <sourceDirectory>${project.basedir}/src/main/java</sourceDirectory>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.13.0</version>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+        <version>3.4.0</version>
+        <configuration>
+          <warSourceDirectory>${project.basedir}/webapp</warSourceDirectory>
+          <failOnMissingWebXml>true</failOnMissingWebXml>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+
+
+-------------------------------------------
+Readme.md
+
+# MediBook-T: Clinic Appointment System
+
+IS434 Service-Oriented Architecture, team project. A booking and billing system for a private clinic, built as one Java JSP web app and five Python Flask microservices that talk to each other over REST/JSON.
+
+## Team
+
+| Name              | Student ID | Owns                      |
+| ----------------- | ---------- | ------------------------- |
+| Abdallah Mohammed | 20230231   | Doctor & Schedule Service |
+| Mohamed Akram     | 20230322   | Patient Service           |
+| Loai Hataba       | 20230553   | Billing Service           |
+| Hossam Mohammed   | 20230121   | Appointment Service       |
+
+## Architecture
+
+| Part                                  | Port | Owns tables                            |
+| ------------------------------------- | ---- | -------------------------------------- |
+| Web app (JSP + Servlets, Tomcat 10.x) | 8080 | none                                   |
+| Appointment Service                   | 5001 | `appointments`                       |
+| Doctor & Schedule Service             | 5002 | `doctors`, `slots`                 |
+| Billing Service                       | 5003 | `insurance_plans`, `invoices`      |
+| Patient Service                       | 5004 | `patients`                           |
+| Notification Service                  | 5005 | `notification_log`                   |
+| MySQL 8.0, database `clinic_system` | 3306 | all tables (each owned by one service) |
+
+## Repository structure
+
+```
+medibook-T/
+  README.md
+  .gitignore
+  .env.example          copy to .env and fill in (never commit .env)
+  database/
+    schema.sql
+    sample_data.sql
+  services/
+    appointment/   app.py  config.py  requirements.txt
+    doctor/        app.py  config.py  requirements.txt
+    billing/       ...
+    patient/       ...
+    notification/  ...
+  webapp/               JSP/Servlet project
+  postman/
+    medibook-T.postman_collection.json
+```
+
+## Prerequisites
+
+- Python 3.8 or newer
+- MySQL Server 8.0
+- Git
+- Postman
+- JDK 25 (LTS) and Apache Tomcat 10.x (only to run the web app)
+
+## 1. Get the code
+
+```bash
+git clone https://github.com/Loai-Hataba/IS434-SOA.git
+cd IS434-SOA
+```
+
+## 2. Set up the database
+
+Run both files as the MySQL `root` user, from the repository root:
+
+```bash
+mysql -u root -p < database/schema.sql
+mysql -u root -p < database/sample_data.sql
+```
+
+Check that it worked:
+
+```sql
+USE clinic_system;
+SHOW TABLES;                          -- 7 tables
+SELECT COUNT(*) FROM doctors;         -- 5
+SELECT COUNT(*) FROM slots;           -- 20
+SELECT COUNT(*) FROM insurance_plans; -- 3
+```
+
+`schema.sql` also creates the limited user `clinic_user` (SELECT, INSERT, UPDATE only). The services connect with this user, never with `root`.
+
+To start from a clean database, drop it and run both files again:
+
+```sql
+DROP DATABASE IF EXISTS clinic_system;
+```
+
+## 3. Configure secrets
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and set `DATABASE_HOST`, `DATABASE_USER_NAME`, `DATABASE_USER_PASSWORD`, and `DATABASE_NAME` to match your local MySQL setup. The file is ignored by git, so every team member keeps their own copy.
+
+## 4. Create the virtual environment
+
+One shared virtual environment at the repository root is enough. It is not committed to git, so every team member creates their own.
+
+**Windows (Git Bash):**
+
+```bash
+python -m venv .venv
+source .venv/Scripts/activate
+```
+
+**Windows (PowerShell):**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+When it is active, the prompt starts with `(.venv)`. Check with `python --version` (3.8 or newer).
+
+In Git Bash always use forward slashes in paths. Activate the environment again in every new terminal.
+
+## 5. Install the dependencies
+
+With the environment active, install each service's requirements:
+
+```bash
+pip install -r services/doctor/requirements.txt
+pip install -r services/patient/requirements.txt
+pip install -r services/billing/requirements.txt
+pip install -r services/appointment/requirements.txt
+pip install -r services/notification/requirements.txt
+```
+
+The Python libraries used by the project are `flask`, `mysql-connector-python`, `requests` and `werkzeug`.
+
+## 6. Run the services
+
+Each service runs in its own terminal. In every terminal, activate the virtual environment first, then start one service:
+
+```bash
+python services/doctor/app.py          # port 5002
+python services/patient/app.py         # port 5004
+python services/billing/app.py         # port 5003
+python services/appointment/app.py     # port 5001
+python services/notification/app.py    # port 5005
+```
+
+Check that a service is up:
+
+```bash
+curl http://localhost:5002/health
+# {"service": "doctor", "status": "UP"}
+```
+
+Start order for full bookings: Doctor, Billing, Patient, Appointment, Notification. Services that call others return `503 SERVICE_UNAVAILABLE` when a dependency is down.
+
+## 7. Create the test patients
+
+Patients are never inserted with SQL, because their passwords must be hashed. Create them through the API using the Postman collection:
+
+1. In Postman, import `postman/medibook-T.postman_collection.json`.
+2. Make sure the Patient (5004) and Billing (5003) services are running.
+3. Run a registration request to create a patient. Use the matching **Patient login** request to test login.
+
+The collection has sample registrations for no insurance, BASIC, and GOLD plans. Re-running a registration for an existing email returns `EMAIL_EXISTS`.
+
+## 8. Run the web app
+
+Use JDK 25 (LTS), Maven 3.9.15 or newer, and Tomcat 10.1.x. In PowerShell, from the repository root, set `JAVA_HOME` to your JDK 25 installation and build the WAR:
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-25"
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
+mvn clean package
+```
+
+Deploy and start Tomcat (replace the path with your Tomcat installation):
+
+```powershell
+$env:CATALINA_HOME = "C:\path\to\apache-tomcat-10.1.x"
+$env:CATALINA_BASE = $env:CATALINA_HOME
+Copy-Item .\target\medibook.war "$env:CATALINA_HOME\webapps\medibook.war" -Force
+& "$env:CATALINA_HOME\bin\startup.bat"
+```
+
+In separate PowerShell terminals, start MySQL and the two services needed for registration and login:
+
+```powershell
+.\.venv\Scripts\python.exe services\billing\app.py
+```
+
+```powershell
+.\.venv\Scripts\python.exe services\patient\app.py
+```
+
+Open `http://localhost:8080/medibook/register.jsp` to create a patient, then `http://localhost:8080/medibook/login.jsp` to sign in. Patient registration and login travel through the Java servlets to the Patient Service (`POST /api/patients/register` and `POST /api/patients/login`). The Patient Service stores password hashes in MySQL and checks selected insurance plans through Billing (`GET /api/billing/plans/{plan_code}`). The service URLs default to `http://localhost:5004` and `http://localhost:5003`; override them with `PATIENT_SERVICE_URL` or `BILLING_SERVICE_URL` if needed.
+
+### Changes in this update
+
+- Set the Maven compiler target to Java 25 LTS.
+- Connected the registration and login forms to the Patient Service and added a patient welcome page after login.
+- Implemented patient registration/login with validation, hashed passwords, and MySQL persistence.
+- Implemented Billing's insurance-plan lookup required by registration.
+- Added the Patient login request to the Postman collection.
+- Added focused Patient and Billing API tests.
+
+Run the API tests from their service directories:
+
+```powershell
+cd services\patient
+..\..\.venv\Scripts\python.exe -m unittest -v
+cd ..\billing
+..\..\.venv\Scripts\python.exe -m unittest -v
+```
+
+The doctor, booking, and slots JSP pages are still placeholders.
+
+## Team rules (from the project brief)
+
+- Each service touches only its own tables; other data comes from the other service's API.
+- Every response is JSON; every error uses `{"error": {"code": "...", "message": "..."}}`.
+- Calls between services use `requests` with `timeout=3`.
+- SQL is always parameterized; passwords are always hashed and never returned.
