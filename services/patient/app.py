@@ -4,26 +4,24 @@ from flask import Flask, jsonify, request
 import mysql.connector
 import requests
 from werkzeug.security import check_password_hash, generate_password_hash
-
+import re
 import config
+PHONE_RE = re.compile(r"01[0-9]{9}") #phone regex pattern
+
 
 app = Flask(__name__)
-
 
 def get_db_connection():
     return mysql.connector.connect(**config.DB_CONFIG)
 
-
 def error_response(status, code, message):
     return jsonify({"error": {"code": code, "message": message}}), status
-
 
 def read_json_body():
     if not request.is_json:
         return None
     body = request.get_json(silent=True)
     return body if isinstance(body, dict) else None
-
 
 def validate_registration(body):
     name = body.get("name")
@@ -34,9 +32,13 @@ def validate_registration(body):
 
     if not isinstance(name, str) or not name.strip():
         return None, "Name is required"
+    if len(name.strip()) > 100:
+        return None, "Name must be at most 100 characters"
     if not isinstance(email, str) or "@" not in email:
         return None, "A valid email is required"
-    if not isinstance(phone, str) or len(phone) != 11 or not phone.startswith("01") or not phone.isdigit():
+    if len(email.strip()) > 100:
+        return None, "Email must be at most 100 characters"
+    if not isinstance(phone, str) or not PHONE_RE.fullmatch(phone):
         return None, "Phone must be 11 digits starting with 01"
     if not isinstance(password, str) or len(password) < 6:
         return None, "Password must be at least 6 characters"
@@ -48,14 +50,64 @@ def validate_registration(body):
         "email": email.strip(),
         "phone": phone,
         "password": password,
-        "insurance_plan_code": plan_code.strip() if plan_code else None,
+        "insurance_plan_code": plan_code.strip().upper() if plan_code else None,
     }, None
+
+PROFILE_SQL = """SELECT patient_id, name, email, phone, insurance_plan_code, completed_visits
+                 FROM patients WHERE patient_id = %s"""
+
+def fetch_profile(patient_id):
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor(dictionary=True)
+        cursor.execute(PROFILE_SQL, (patient_id,))
+        return cursor.fetchone()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+@app.get("/api/patients/<int:patient_id>")
+def get_patient(patient_id):
+    try:
+        patient = fetch_profile(patient_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error reading patient: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the patient")
+    if patient is None:
+        return error_response(404, "NOT_FOUND", f"Patient {patient_id} not found")
+    return jsonify(patient), 200
+
+@app.put("/api/patients/<int:patient_id>/visits")
+def add_visit(patient_id):
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE patients SET completed_visits = completed_visits + 1 WHERE patient_id = %s",
+            (patient_id,),
+        )
+        connection.commit()
+        found = cursor.rowcount == 1
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error adding visit: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not update the patient")
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+    if not found:
+        return error_response(404, "NOT_FOUND", f"Patient {patient_id} not found")
+    return get_patient(patient_id)
 
 
 @app.get("/health")
 def get_health():
-    return jsonify({"service": "patients", "status": "UP"}), 200
-
+    return jsonify({"service": "patient", "status": "UP"}), 200
 
 @app.post("/api/patients/register")
 def register_patient():
@@ -126,7 +178,6 @@ def register_patient():
         "completed_visits": 0,
     }), 201
 
-
 @app.post("/api/patients/login")
 def login_patient():
     body = read_json_body()
@@ -161,6 +212,19 @@ def login_patient():
         return error_response(401, "INVALID_CREDENTIALS", "Email or password is incorrect")
 
     return jsonify({"patient_id": patient["patient_id"], "name": patient["name"]}), 200
+
+
+@app.errorhandler(404)
+def handle_404(e):
+    return error_response(404, "NOT_FOUND", "Resource not found")
+
+@app.errorhandler(405)
+def handle_405(e):
+    return error_response(405, "METHOD_NOT_ALLOWED", "Method not allowed")
+
+@app.errorhandler(500)
+def handle_500(e):
+    return error_response(500, "INTERNAL_ERROR", "Unexpected server error")
 
 
 if __name__ == "__main__":

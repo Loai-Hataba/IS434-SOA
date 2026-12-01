@@ -1,11 +1,11 @@
 import os 
 from dotenv import load_dotenv
 # Patients Service - configuration (port 5004).
-# This service calls no other service, so there are no service URLs here.
+# This service as of now is calling the billing service to get the insurance plan details (wallahy mesh ai ana ely kateb ahooo)
 
 load_dotenv() 
 
-TEAM_NUMBER = "T"
+TEAM_NUMBER = "16"
 
 SERVICE_PORT = 5004
 
