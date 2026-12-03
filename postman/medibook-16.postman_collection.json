@@ -1,8 +1,8 @@
 {
     "info": {
-        "name": "medibook-T",
+        "name": "medibook-16",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-        "description": "MediBook-T collection. A Predefined postman requests for testing the different endpoints"
+        "description": "medibook-16 collection. A Predefined postman requests for testing the different endpoints"
     },
     "variable": [
         {

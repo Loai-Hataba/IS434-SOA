@@ -57,5 +57,5 @@ Thumbs.db
 desktop.ini
 
 # ---------- Submission archives ----------
-# The phase zips (medibook-TphaseN.zip) are built from the repo, not committed
+# The phase zips (medibook-16phaseN.zip) are built from the repo, not committed
 *.zip

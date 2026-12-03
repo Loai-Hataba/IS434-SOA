@@ -1,0 +1,2 @@
+in register.jsp the values are hardcoded -> because the appointments service is not done yet
+in login.jsp the values are hardcoded -> because the appointments service is not done yet

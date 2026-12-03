@@ -24,7 +24,7 @@
 </head>
 <body>
 <div class="shell">
-
+<!-- TODO : This is hardcoded -->
   <aside class="brand-panel">
     <p class="brand-name">MediBook-16</p>
     <div>

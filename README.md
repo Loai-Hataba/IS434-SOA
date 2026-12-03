@@ -1,4 +1,4 @@
-# MediBook-T: Clinic Appointment System
+# medibook-16: Clinic Appointment System
 
 IS434 Service-Oriented Architecture, team project. A booking and billing system for a private clinic, built as one Java JSP web app and five Python Flask microservices that talk to each other over REST/JSON.
 
@@ -6,7 +6,6 @@ IS434 Service-Oriented Architecture, team project. A booking and billing system 
 
 | Name | Student ID | Owns |
 | --- | --- | --- |
-
 
 ## Architecture
 
@@ -23,7 +22,7 @@ IS434 Service-Oriented Architecture, team project. A booking and billing system 
 ## Repository structure
 
 ```
-medibook-T/
+medibook-16/
   README.md
   .gitignore
   .env.example          copy to .env and fill in (never commit .env)
@@ -38,7 +37,7 @@ medibook-T/
     notification/  ...
   webapp/               JSP/Servlet project
   postman/
-    medibook-T.postman_collection.json
+    medibook-16.postman_collection.json
 ```
 
 ## Prerequisites
@@ -159,7 +158,7 @@ Start order for full bookings: Doctor, Billing, Patient, Appointment, Notificati
 
 Patients are never inserted with SQL, because their passwords must be hashed. Create them through the API using the Postman collection:
 
-1. In Postman, import `postman/medibook-T.postman_collection.json`.
+1. In Postman, import `postman/medibook-16.postman_collection.json`.
 2. Make sure the Patient (5004) and Billing (5003) services are running.
 3. Run a registration request to create a patient. Use the matching **Patient login** request to test login.
 

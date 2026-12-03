@@ -1,7 +1,7 @@
 # Notification Service
 
 | | |
-|---|---|
+| --- | --- |
 | **Port** | 5005 |
 | **Tech** | Python / Flask + MySQL (`clinic_system`) |
 | **Owns tables** | `notification_log` |
@@ -28,7 +28,7 @@ CREATE TABLE notification_log (
 ## Endpoints
 
 | Method | Path | Body / returns | Errors |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | POST | `/api/notifications/send` | Body: `appointment_id`, `type` (`CONFIRMED`, `CANCELLED`, `COMPLETED`, or `RESCHEDULED` for F2). Returns 201 `{"logged": 2}`. | 400, 404, 503 |
 | GET | `/api/notifications?patient_id=3` | That patient's logged messages, newest first | 400 |
 | GET | `/health` | `{"service": "notification", "status": "UP"}` _(service name inferred; the PDF only shows `billing`)_ | none |
@@ -51,14 +51,14 @@ Body: Dear Sara, your appointment with Dr. Mona Khaled is on 2026-12-27 at 10:30
 SMS TO: 01098765432 | MediBook-7: Appt #15 confirmed 2026-12-27 10:30. Pay 135.00 EGP.
 ```
 
-The clinic name must be `MediBook-T` with your own team number in all messages.
+The clinic name must be `medibook-16` with your own team number in all messages.
 
 ## Service calls
 
 > Note: the PDF only says which services are called; the exact endpoints below are inferred from the other services' specs.
 
 | Calls | Endpoint | Why |
-|---|---|---|
+| --- | --- | --- |
 | Appointment (5001) | `GET /api/appointments/{id}` | `patient_id`, `doctor_id`, `slot_id` |
 | Patient (5004) | `GET /api/patients/{id}` | Name, email, phone |
 | Doctor (5002) | `GET /api/doctors/{id}`, `GET /api/slots/{id}` | Doctor name/room, slot date/time |
@@ -71,17 +71,20 @@ If any dependency is down or times out, return **503 `SERVICE_UNAVAILABLE`**. Th
 1. Each service owns its tables: run SQL only on your own tables and get other services' data by calling their APIs (reading another service's table directly loses the marks for that endpoint). Parameterized SQL only (`cursor.execute(sql, params)`). Every error case listed in a spec must return the matching status and error code.
 2. Every response is JSON. Money = number rounded to 2 decimals; dates `YYYY-MM-DD`; times `HH:MM`.
 3. Error format and statuses:
+
    ```json
    {"error": {"code": "SLOT_NOT_AVAILABLE", "message": "Slot 12 is already booked"}}
    ```
+
    | Status | When |
-   |---|---|
+   | --- | --- |
    | 200 / 201 | OK / created |
    | 400 | `VALIDATION_ERROR` |
    | 401 | `INVALID_CREDENTIALS` |
    | 404 | `NOT_FOUND` |
    | 409 | `SLOT_NOT_AVAILABLE`, `EMAIL_EXISTS`, `INVALID_STATUS` |
    | 503 | `SERVICE_UNAVAILABLE` |
+
 4. `GET /health` on every service.
 5. Inter-service calls use `requests` with `timeout=3`; never crash, never return an HTML error page.
 6. Service URLs and DB settings live in one `config.py`.

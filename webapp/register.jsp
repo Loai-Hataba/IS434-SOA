@@ -34,6 +34,7 @@
 <body>
 <div class="shell">
 
+  <!--TODO: This is hard coded -->
   <aside class="brand-panel">
     <p class="brand-name">MediBook-16</p>
     <div>
