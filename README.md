@@ -2,10 +2,14 @@
 
 IS434 Service-Oriented Architecture, team project. A booking and billing system for a private clinic, built as one Java JSP web app and five Python Flask microservices that talk to each other over REST/JSON.
 
-## Team
+## Team Work on Phase 1
 
-| Name | Student ID | Owns |
+| Name | Student ID | Worked ON |
 | --- | --- | --- |
+| Abdallah Mohammed | 20230231 | Project-Setup & Doctors Service |
+| Mohammed Akram | 20230322 | Register & Login .jsp |
+| Loai Hataba | 20230553 | Patient Service |
+| Hossam Mohammed | 20230121 | Slots & index .jsp |
 
 ## Architecture
 
