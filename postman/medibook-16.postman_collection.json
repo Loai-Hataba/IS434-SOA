@@ -2,7 +2,7 @@
     "info": {
         "name": "medibook-16",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-        "description": "medibook-16 collection. A Predefined postman requests for testing the different endpoints"
+        "description": "medibook-16 collection. Predefined Postman requests for testing the different endpoints (Phase 1)."
     },
     "variable": [
         {
@@ -12,12 +12,56 @@
         {
             "key": "patient_id",
             "value": "1"
+        },
+        {
+            "key": "doctors_url",
+            "value": "http://localhost:5002"
+        },
+        {
+            "key": "appointments_url",
+            "value": "http://localhost:5001"
+        },
+        {
+            "key": "billing_url",
+            "value": "http://localhost:5003"
+        },
+        {
+            "key": "notifications_url",
+            "value": "http://localhost:5005"
+        },
+        {
+            "key": "doctor_id",
+            "value": "1"
+        },
+        {
+            "key": "slot_id",
+            "value": "1"
+        },
+        {
+            "key": "plan_code",
+            "value": "GOLD"
         }
     ],
     "item": [
         {
-            "name": "Adding The Patients Sample Data",
+            "name": "Testing the Patient Service",
             "item": [
+                {
+                    "name": "Checking The Service's Health",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{patient_url}}/health",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                },
                 {
                     "name": "Register - no insurance",
                     "request": {
@@ -41,7 +85,7 @@
                         },
                         "body": {
                             "mode": "raw",
-                            "raw": "{\n  \"name\": \"Hossam Hataba Akram\",\n  \"email\": \"hoss@noinsurance,.com\",\n  \"phone\": \"01011111111\",\n  \"password\": \"hossarakmhataba\"\n}",
+                            "raw": "{\n  \"name\": \"Hossam Hataba Akram\",\n  \"email\": \"hoss@noinsurance.com\",\n  \"phone\": \"01011111111\",\n  \"password\": \"hossarakmhataba\"\n}",
                             "options": {
                                 "raw": {
                                     "language": "json"
@@ -115,6 +159,198 @@
                     }
                 },
                 {
+                    "name": "Register - empty name (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"\",\n  \"email\": \"x1@test.com\",\n  \"phone\": \"01044444444\",\n  \"password\": \"test1234\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - email without @ (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Bad Email\",\n  \"email\": \"not-an-email\",\n  \"phone\": \"01044444444\",\n  \"password\": \"test1234\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - invalid phone (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Bad Phone\",\n  \"email\": \"x2@test.com\",\n  \"phone\": \"12345\",\n  \"password\": \"test1234\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - short password (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Short Pw\",\n  \"email\": \"x3@test.com\",\n  \"phone\": \"01044444444\",\n  \"password\": \"123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - unknown insurance plan (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Bad Plan\",\n  \"email\": \"x4@test.com\",\n  \"phone\": \"01044444444\",\n  \"password\": \"test1234\",\n  \"insurance_plan_code\": \"NOPE\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Register - duplicate email (409)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/register",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "register"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Mona Yassir\",\n  \"email\": \"mona@basic.com\",\n  \"phone\": \"01022222222\",\n  \"password\": \"monayassir123\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
                     "name": "Patient login",
                     "request": {
                         "method": "POST",
@@ -143,6 +379,603 @@
                                     "language": "json"
                                 }
                             }
+                        }
+                    }
+                },
+                {
+                    "name": "Login - wrong password (401)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/login",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "login"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"mona@basic.com\",\n  \"password\": \"wrong-password\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Login - missing password (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/login",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "login"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"email\": \"mona@basic.com\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Get patient profile",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/{{patient_id}}",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Get patient - not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/999999",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "999999"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add a completed visit (adds 1 to completed_visits)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/{{patient_id}}/visits",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "{{patient_id}}",
+                                "visits"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Add a completed visit - not found (404)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{patient_url}}/api/patients/999999/visits",
+                            "host": [
+                                "{{patient_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "patients",
+                                "999999",
+                                "visits"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Testing the Doctors service",
+            "item": [
+                {
+                    "name": "Checking The Service's Health",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/health",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching all doctors",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching doctors by specialty (ENT)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors?specialty=ENT",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors"
+                            ],
+                            "query": [
+                                {
+                                    "key": "specialty",
+                                    "value": "ENT"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching doctors - unknown specialty (empty list)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors?specialty=XYZ",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors"
+                            ],
+                            "query": [
+                                {
+                                    "key": "specialty",
+                                    "value": "XYZ"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching a doctor by his id",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors/{{doctor_id}}",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors",
+                                "{{doctor_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching a doctor - not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors/999",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors",
+                                "999"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching available slots for a doctor",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors/{{doctor_id}}/slots",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors",
+                                "{{doctor_id}}",
+                                "slots"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching available slots - filtered by date",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors/{{doctor_id}}/slots?date=2026-12-27",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors",
+                                "{{doctor_id}}",
+                                "slots"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "2026-12-27"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching slots - invalid date (400, extra check)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors/{{doctor_id}}/slots?date=abc",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors",
+                                "{{doctor_id}}",
+                                "slots"
+                            ],
+                            "query": [
+                                {
+                                    "key": "date",
+                                    "value": "abc"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching slots - doctor not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/doctors/999/slots",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "doctors",
+                                "999",
+                                "slots"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching one slot",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/{{slot_id}}",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "{{slot_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Fetching a slot - not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/999",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "999"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Reserving a slot",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/{{slot_id}}/reserve",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "{{slot_id}}",
+                                "reserve"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Reserving the same slot again (409)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/{{slot_id}}/reserve",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "{{slot_id}}",
+                                "reserve"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Reserving - slot not found (404)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/999/reserve",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "999",
+                                "reserve"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Releasing a reserved slot",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/{{slot_id}}/release",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "{{slot_id}}",
+                                "release"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Releasing an available slot (409)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/{{slot_id}}/release",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "{{slot_id}}",
+                                "release"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Releasing - slot not found (404)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{doctors_url}}/api/slots/999/release",
+                            "host": [
+                                "{{doctors_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "slots",
+                                "999",
+                                "release"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Testing the Appointment Service",
+            "item": [
+                {
+                    "name": "Checking The Service's Health",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{appointments_url}}/health",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Testing the Billing Service",
+            "item": [
+                {
+                    "name": "Checking The Service's Health",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/health",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting an insurance plan's info",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/plans/{{plan_code}}",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "plans",
+                                "{{plan_code}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting an insurance plan - not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/plans/NOPE",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "plans",
+                                "NOPE"
+                            ]
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "Testing the Notifications Service",
+            "item": [
+                {
+                    "name": "Checking The Service's Health",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{notifications_url}}/health",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "health"
+                            ]
                         }
                     }
                 }
