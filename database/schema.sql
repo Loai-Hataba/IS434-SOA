@@ -74,6 +74,6 @@ CREATE TABLE notification_log (
 
 -- 
 -- Create a limited database user for your services
-CREATE USER IF NOT EXISTS 'clinic_user'@'localhost' IDENTIFIED BY '';
+CREATE USER IF NOT EXISTS 'clinic_user'@'localhost' IDENTIFIED BY 'HoodRatz4Ever';
 GRANT SELECT, INSERT, UPDATE ON clinic_system.* TO 'clinic_user'@'localhost';
 FLUSH PRIVILEGES;

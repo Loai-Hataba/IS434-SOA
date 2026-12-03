@@ -17,4 +17,4 @@ def get_health():
 
 
 if (__name__ == "__main__") :
-    app.run(config.SERVICE_PORT)
+    app.run(port=config.SERVICE_PORT)
