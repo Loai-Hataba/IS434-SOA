@@ -66,10 +66,45 @@ def get_plan(plan_code):
     return jsonify(plan), 200
 
 
-@app.post("	/api/billing/quote")
+@app.post("/api/billing/quote")
 def quote ():
     price_break_down = ""
     return price_break_down 
+
+
+@app.put("/api/billing/invoices/<int:appointment_id>/cancel")
+def cancel_invoice(appointment_id) : 
+    update_query ="UPDATE invoices SET status = 'CANCELLED'  WHERE appointment_id = %s AND status ='ISSUED'"
+    select_query = "SELECT invoice_id, appointment_id, patient_id, consultation_fee, loyalty_discount, insurance_covered, booking_fee, total, created_at  FROM invoices  where appointment_id = %s"
+    db_conn = None 
+    update_params =[appointment_id]
+    select_params =[appointment_id]
+    try: 
+        db_conn = get_db_connection()
+        cursor = db_conn.cursor(dictionary=True) 
+        
+        cursor.execute(update_query,update_params) 
+        cursor.commit()
+        is_updated =  cursor.rowcount == 1 
+        
+        cursor.execute(select_query,select_params)
+        invoice = cursor.fetchone()
+        
+        cursor.close ()
+        
+            
+    except mysql.connector.Error as exc: 
+        app.logger.error("Database error in get_slot: %s" , exc)
+        return error_response(503 , "SERVICE_UNAVAILABLE","Could not read the invoice from the database")  
+    finally:
+        if db_conn is not None and db_conn.is_connected():
+            db_conn.close()
+            
+    if invoice is None : 
+        return error_response(404, "NOT_FOUND",f"Invoice with appointment_id {appointment_id} not found")
+    if not is_updated:
+        return error_response(409, "INVOICE_NOT_ISSUED", f"The invoice is already canceled")
+    return jsonify(invoice_to_json(invoice)),200
 
 
 @app.get("/api/billing/invoices/<int:appointment_id>")
@@ -86,7 +121,7 @@ def get_invoice(appointment_id) :
         cursor.close()
     except mysql.connector.Error as exc: 
           app.logger.error("Database error in get_doctor: %s", exc)
-          return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the doctor from the database")
+          return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the invoice from the database")
     
     finally: 
         if db_conn is not None and db_conn.is_connected():
