@@ -59,3 +59,4 @@ desktop.ini
 # ---------- Submission archives ----------
 # The phase zips (medibook-16phaseN.zip) are built from the repo, not committed
 *.zip
+database/schema.sql
