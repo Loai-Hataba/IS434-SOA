@@ -40,6 +40,10 @@
         {
             "key": "plan_code",
             "value": "GOLD"
+        },
+        {
+            "key": "appointment_id",
+            "value": "9001"
         }
     ],
     "item": [
@@ -955,6 +959,456 @@
                                 "plans",
                                 "NOPE"
                             ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting a price quote",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/quote",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "quote"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Quote - missing doctor_id (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/quote",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "quote"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Quote - patient_id is not a number (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/quote",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "quote"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": \"abc\",\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Quote - patient not found (404)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/quote",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "quote"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": 999999,\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Quote - doctor not found (404)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/quote",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "quote"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": 999999\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Creating an invoice (201)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{appointment_id}},\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Creating an invoice for the same appointment again (409)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{appointment_id}},\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Creating an invoice - missing appointment_id (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Creating an invoice - patient not found (404)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{appointment_id}},\n  \"patient_id\": 999999,\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Getting an invoice",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices/{{appointment_id}}",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices",
+                                "{{appointment_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting an invoice - not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices/999999",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices",
+                                "999999"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Cancelling an invoice",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices/{{appointment_id}}/cancel",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices",
+                                "{{appointment_id}}",
+                                "cancel"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Cancelling the same invoice again (409)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices/{{appointment_id}}/cancel",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices",
+                                "{{appointment_id}}",
+                                "cancel"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Cancelling an invoice - not found (404)",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices/999999/cancel",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices",
+                                "999999",
+                                "cancel"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Quote - service down (503, stop the Doctor Service first)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/quote",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "quote"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Creating an invoice - service down (503, stop the Patient Service first)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{billing_url}}/api/billing/invoices",
+                            "host": [
+                                "{{billing_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "billing",
+                                "invoices"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{appointment_id}},\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
                         }
                     }
                 }
