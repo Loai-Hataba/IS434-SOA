@@ -2,7 +2,7 @@
     "info": {
         "name": "medibook-16",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-        "description": "medibook-16 collection. Predefined Postman requests for testing the different endpoints (Phase 1)."
+        "description": "medibook-16 collection. Predefined Postman requests for testing the different endpoints (Phases 1 and 2)."
     },
     "variable": [
         {
@@ -44,6 +44,14 @@
         {
             "key": "appointment_id",
             "value": "9001"
+        },
+        {
+            "key": "booked_appointment_id",
+            "value": "1"
+        },
+        {
+            "key": "free_slot_id",
+            "value": "2"
         }
     ],
     "item": [
@@ -902,6 +910,434 @@
                             ]
                         }
                     }
+                },
+                {
+                    "name": "Booking an appointment (201)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking the same slot again (409)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - missing slot_id (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - patient_id is not a number (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": \"abc\",\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - missing reason (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{slot_id}}\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - slot belongs to another doctor (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": 2,\n  \"slot_id\": {{slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - patient not found (404)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": 999999,\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - slot not found (404)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": 999999,\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Getting an appointment",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/{{booked_appointment_id}}",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "{{booked_appointment_id}}"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting an appointment - not found (404)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/999999",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "999999"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting a patient's appointments",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments?patient_id={{patient_id}}",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments"
+                            ],
+                            "query": [
+                                {
+                                    "key": "patient_id",
+                                    "value": "{{patient_id}}"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting a patient's appointments - missing patient_id (400)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - service down (503, stop the Patient Service first)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{free_slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - Billing down, slot is released (503, stop the Billing Service first)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{free_slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Booking - Notification down, still succeeds (201, stop the Notification Service first)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{appointments_url}}/api/appointments/book",
+                            "host": [
+                                "{{appointments_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "appointments",
+                                "book"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"patient_id\": {{patient_id}},\n  \"doctor_id\": {{doctor_id}},\n  \"slot_id\": {{free_slot_id}},\n  \"reason\": \"Regular check-up\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
                 }
             ]
         },
@@ -1430,6 +1866,238 @@
                             "path": [
                                 "health"
                             ]
+                        }
+                    }
+                },
+                {
+                    "name": "Sending a confirmation (201)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications/send",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications",
+                                "send"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{booked_appointment_id}},\n  \"type\": \"CONFIRMED\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Sending a cancellation message (201)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications/send",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications",
+                                "send"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{booked_appointment_id}},\n  \"type\": \"CANCELLED\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Sending - missing appointment_id (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications/send",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications",
+                                "send"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"type\": \"CONFIRMED\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Sending - invalid type (400)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications/send",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications",
+                                "send"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{booked_appointment_id}},\n  \"type\": \"HELLO\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Sending - appointment not found (404)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications/send",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications",
+                                "send"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": 999999,\n  \"type\": \"CONFIRMED\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    }
+                },
+                {
+                    "name": "Getting a patient's notifications",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications?patient_id={{patient_id}}",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications"
+                            ],
+                            "query": [
+                                {
+                                    "key": "patient_id",
+                                    "value": "{{patient_id}}"
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Getting a patient's notifications - missing patient_id (400)",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications"
+                            ]
+                        }
+                    }
+                },
+                {
+                    "name": "Sending - service down (503, stop the Billing Service first)",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{notifications_url}}/api/notifications/send",
+                            "host": [
+                                "{{notifications_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "notifications",
+                                "send"
+                            ]
+                        },
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"appointment_id\": {{booked_appointment_id}},\n  \"type\": \"CONFIRMED\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
                         }
                     }
                 }
