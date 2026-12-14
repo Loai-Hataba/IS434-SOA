@@ -215,7 +215,7 @@ def create_invoice():
         db_conn.commit()
         cursor.execute(
             "SELECT invoice_id, appointment_id, patient_id, consultation_fee, loyalty_discount, "
-            "insurance_covered, booking_fee, total, created_at FROM invoices WHERE appointment_id = %s",
+            "insurance_covered, booking_fee, total, status, created_at FROM invoices WHERE appointment_id = %s",
             (appointment_id,),
         )
         invoice = cursor.fetchone()
@@ -240,7 +240,7 @@ def create_invoice():
 @app.put("/api/billing/invoices/<int:appointment_id>/cancel")
 def cancel_invoice(appointment_id) : 
     update_query ="UPDATE invoices SET status = 'CANCELLED'  WHERE appointment_id = %s AND status ='ISSUED'"
-    select_query = "SELECT invoice_id, appointment_id, patient_id, consultation_fee, loyalty_discount, insurance_covered, booking_fee, total, created_at  FROM invoices  where appointment_id = %s"
+    select_query = "SELECT invoice_id, appointment_id, patient_id, consultation_fee, loyalty_discount, insurance_covered, booking_fee, total, status ,created_at  FROM invoices  where appointment_id = %s"
     db_conn = None 
     update_params =[appointment_id]
     select_params =[appointment_id]
@@ -271,7 +271,7 @@ def cancel_invoice(appointment_id) :
 @app.get("/api/billing/invoices/<int:appointment_id>")
 def get_invoice(appointment_id) : 
     invoice = None
-    select_query = "SELECT invoice_id, appointment_id, patient_id, consultation_fee, loyalty_discount, insurance_covered, booking_fee, total, created_at  FROM invoices  where appointment_id = %s"
+    select_query = "SELECT invoice_id, appointment_id, patient_id, consultation_fee, loyalty_discount, insurance_covered, booking_fee, status ,total, created_at  FROM invoices  where appointment_id = %s"
     db_conn = None 
     params =[appointment_id]
     try:
