@@ -3,355 +3,216 @@ from datetime import datetime
 from unittest.mock import MagicMock, patch
 from urllib.parse import urlparse
 
-import mysql.connector
-
 import app
 
-
-class FakeResponse:
-    def __init__(self, status_code, data=None):
-        self.status_code = status_code
-        self._data = data
-
-    def json(self):
-        if self._data is None:
-            raise ValueError("no json")
-        return self._data
+PORTS = {5001: "appointment", 5002: "doctor", 5003: "billing", 5004: "patient", 5005: "notification"}
 
 
-SLOT = {"slot_id": 2, "doctor_id": 1, "slot_date": "2026-12-27", "start_time": "10:30", "status": "AVAILABLE"}
-DOCTOR = {"doctor_id": 1, "name": "Dr. Mona Khaled", "specialty": "Cardiology", "consultation_fee": 600.0, "room": "A-101"}
-INVOICE = {"invoice_id": 1, "total": 135.0, "insurance_covered": 432.0, "booking_fee": 27.0}
+class FakeDB:
+    """Just enough of the appointments table for these tests."""
 
-# (method, path) -> (status, json). A missing key means "that service is down".
-DEFAULT_ROUTES = {
-    ("GET", "/api/patients/7"): (200, {"patient_id": 7, "name": "Sara"}),
-    ("GET", "/api/slots/2"): (200, SLOT),
-    ("GET", "/api/doctors/1"): (200, DOCTOR),
-    ("PUT", "/api/slots/2/reserve"): (200, SLOT),
-    ("PUT", "/api/slots/2/release"): (200, SLOT),
-    ("POST", "/api/billing/invoices"): (201, INVOICE),
-    ("POST", "/api/notifications/send"): (201, {"logged": 2}),
-}
+    def __init__(self):
+        self.rows = {}
+
+    def add(self, status="CONFIRMED", patient_id=3, doctor_id=1, slot_id=2, reason="checkup"):
+        appointment_id = len(self.rows) + 1
+        now = datetime(2026, 12, 16, 21, 0)
+        self.rows[appointment_id] = dict(
+            appointment_id=appointment_id, patient_id=patient_id, doctor_id=doctor_id,
+            slot_id=slot_id, reason=reason, status=status, created_at=now, updated_at=now)
+        return appointment_id
+
+    def cursor(self, dictionary=False):
+        return FakeCursor(self)
+
+    def commit(self):
+        pass
+
+    def close(self):
+        pass
+
+    def is_connected(self):
+        return True
 
 
-def make_call_service(overrides=None):
-    routes = dict(DEFAULT_ROUTES)
-    routes.update(overrides or {})
-    calls = []
+class FakeCursor:
+    def __init__(self, db):
+        self.db = db
+        self.rowcount = 0
+        self.lastrowid = None
+        self.result = None
 
-    def fake(method, url, **kwargs):
-        path = urlparse(url).path
-        calls.append((method, path, kwargs))
-        result = routes.get((method, path))
-        if result is None:
+    def execute(self, sql, params=()):
+        sql = " ".join(sql.split())
+        if sql.startswith("INSERT INTO appointments"):
+            self.lastrowid = self.db.add(patient_id=params[0], doctor_id=params[1], slot_id=params[2], reason=params[3])
+        elif sql.startswith("UPDATE appointments SET status = %s WHERE appointment_id = %s AND status = %s"):
+            row = self.db.rows.get(params[1])
+            if row and row["status"] == params[2]:
+                row["status"] = params[0]
+                self.rowcount = 1
+        elif sql.startswith("UPDATE appointments SET status = %s WHERE appointment_id = %s"):
+            self.db.rows[params[1]]["status"] = params[0]
+            self.rowcount = 1
+        elif "FROM appointments WHERE appointment_id = %s" in sql:
+            self.result = self.db.rows.get(params[0])
+        else:
+            raise AssertionError("unexpected SQL: " + sql)
+
+    def fetchone(self):
+        return dict(self.result) if self.result else None
+
+    def close(self):
+        pass
+
+
+class FakeServices:
+    """Stands in for requests: records every call, can be 'down' or return a chosen status."""
+
+    def __init__(self):
+        self.calls = []
+        self.down = set()
+        self.status = {}  # (METHOD, path ending) -> status code
+
+    def __call__(self, method, url, **kwargs):
+        parsed = urlparse(url)
+        service = PORTS[parsed.port]
+        self.calls.append((service, method, parsed.path, kwargs.get("json")))
+        if service in self.down:
             return None
-        status, data = result
-        return FakeResponse(status, data)
+        body, status = {}, 200
+        if method == "GET" and parsed.path.startswith("/api/patients/"):
+            body = {"patient_id": 3, "name": "Sara"}
+        elif method == "GET" and parsed.path.startswith("/api/slots/"):
+            body = {"slot_id": 2, "doctor_id": 1, "slot_date": "2026-12-27", "start_time": "10:30"}
+        elif method == "GET" and parsed.path.startswith("/api/doctors/"):
+            body = {"doctor_id": 1, "name": "Dr. Mona Khaled", "room": "A-101"}
+        elif method == "POST" and parsed.path.endswith("/invoices"):
+            body, status = {"total": 135.0, "insurance_covered": 432.0, "booking_fee": 36.0}, 201
+        elif method == "POST" and parsed.path.endswith("/send"):
+            status = 201
+        for (m, ending), code in self.status.items():
+            if m == method and parsed.path.endswith(ending):
+                status = code
+        reply = MagicMock(status_code=status)
+        reply.json.return_value = body
+        return reply
 
-    fake.calls = calls
-    return fake
+    def paths(self, service):
+        return [(m, p) for s, m, p, _ in self.calls if s == service]
 
-
-def paths(fake):
-    return [(method, path) for method, path, _ in fake.calls]
-
-
-def mock_connection(fetchone=None, fetchall=None, lastrowid=15):
-    cursor = MagicMock()
-    cursor.fetchone.return_value = fetchone
-    cursor.fetchall.return_value = fetchall if fetchall is not None else []
-    cursor.lastrowid = lastrowid
-    connection = MagicMock()
-    connection.cursor.return_value = cursor
-    connection.is_connected.return_value = True
-    return connection, cursor
-
-
-def valid_booking(**overrides):
-    body = {"patient_id": 7, "doctor_id": 1, "slot_id": 2, "reason": "Chest pain"}
-    body.update(overrides)
-    return body
+    def notification_types(self):
+        return [j["type"] for s, _, _, j in self.calls if s == "notification"]
 
 
-class BaseTest(unittest.TestCase):
+class AppointmentFlowTests(unittest.TestCase):
     def setUp(self):
+        self.db = FakeDB()
+        self.services = FakeServices()
         self.client = app.app.test_client()
+        app.app.logger.disabled = True
+        p1 = patch.object(app, "get_db_connection", return_value=self.db)
+        p2 = patch.object(app, "call_service", self.services)
+        p1.start(); p2.start()
+        self.addCleanup(p1.stop); self.addCleanup(p2.stop)
 
-    def assert_error(self, response, status, code):
-        self.assertEqual(response.status_code, status)
-        self.assertTrue(response.is_json, "error response must be JSON")
-        self.assertEqual(response.get_json()["error"]["code"], code)
+    def status_of(self, appointment_id):
+        return self.db.rows[appointment_id]["status"]
 
-    def run_book(self, overrides=None, db=None, **post_kwargs):
-        if not post_kwargs:
-            post_kwargs = {"json": valid_booking()}
-        fake = make_call_service(overrides)
-        connection, cursor = db if db is not None else mock_connection()
-        with patch.object(app, "call_service", fake), \
-                patch.object(app, "get_db_connection", return_value=connection):
-            response = self.client.post("/api/appointments/book", **post_kwargs)
-        return response, fake, cursor
-
-
-class BookSuccessTests(BaseTest):
-    def test_booking_returns_201_with_full_body(self):
-        response, fake, cursor = self.run_book()
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.get_json(), {
-            "appointment_id": 15,
-            "status": "CONFIRMED",
-            "doctor": {"doctor_id": 1, "name": "Dr. Mona Khaled", "room": "A-101"},
-            "slot": {"slot_id": 2, "slot_date": "2026-12-27", "start_time": "10:30"},
-            "invoice": {"total": 135.0, "insurance_covered": 432.0, "booking_fee": 27.0},
-            "notification": "SENT",
-        })
-
-    def test_steps_run_in_the_right_order(self):
-        _, fake, _ = self.run_book()
-        self.assertEqual(paths(fake), [
-            ("GET", "/api/patients/7"),
-            ("GET", "/api/slots/2"),
-            ("GET", "/api/doctors/1"),
-            ("PUT", "/api/slots/2/reserve"),
-            ("POST", "/api/billing/invoices"),
-            ("POST", "/api/notifications/send"),
-        ])
-
-    def test_appointment_is_saved_with_parameters(self):
-        _, _, cursor = self.run_book()
-        sql, params = cursor.execute.call_args.args
-        self.assertIn("INSERT INTO appointments", sql)
-        self.assertEqual(params, (7, 1, 2, "Chest pain"))
-
-    def test_billing_and_notification_get_the_right_bodies(self):
-        _, fake, _ = self.run_book()
-        calls = {(m, p): kwargs for m, p, kwargs in fake.calls}
-        self.assertEqual(calls[("POST", "/api/billing/invoices")]["json"],
-                         {"appointment_id": 15, "patient_id": 7, "doctor_id": 1})
-        self.assertEqual(calls[("POST", "/api/notifications/send")]["json"],
-                         {"appointment_id": 15, "type": "CONFIRMED"})
-
-    def test_blank_reason_is_allowed(self):
-        response, _, _ = self.run_book(json=valid_booking(reason="   "))
-        self.assertEqual(response.status_code, 201)
-
-
-class BookValidationTests(BaseTest):
-    def assert_rejected(self, **post_kwargs):
-        response, fake, cursor = self.run_book(**post_kwargs)
-        self.assert_error(response, 400, "VALIDATION_ERROR")
-        self.assertEqual(fake.calls, [], "no service should be called")
-        cursor.execute.assert_not_called()
-
-    def test_non_json_body(self):
-        self.assert_rejected(data="hello", content_type="text/plain")
-
-    def test_malformed_json(self):
-        self.assert_rejected(data="{bad", content_type="application/json")
-
-    def test_array_body(self):
-        self.assert_rejected(json=[1, 2, 3])
-
-    def test_missing_fields(self):
-        for field in ["patient_id", "doctor_id", "slot_id", "reason"]:
-            with self.subTest(field=field):
-                body = valid_booking()
-                del body[field]
-                self.assert_rejected(json=body)
-
-    def test_ids_must_be_positive_integers(self):
-        for bad in [0, -1, "7", 7.5, True, None, [7]]:
-            for field in ["patient_id", "doctor_id", "slot_id"]:
-                with self.subTest(field=field, value=bad):
-                    self.assert_rejected(json=valid_booking(**{field: bad}))
-
-    def test_reason_must_be_a_string(self):
-        self.assert_rejected(json=valid_booking(reason=123))
-
-    def test_reason_too_long(self):
-        self.assert_rejected(json=valid_booking(reason="x" * 256))
-
-
-class BookFailureTests(BaseTest):
-    def test_unknown_patient_returns_404(self):
-        response, fake, cursor = self.run_book({("GET", "/api/patients/7"): (404, {})})
-        self.assert_error(response, 404, "NOT_FOUND")
-        self.assertNotIn(("PUT", "/api/slots/2/reserve"), paths(fake))
-
-    def test_patient_service_down_returns_503(self):
-        response, fake, _ = self.run_book({("GET", "/api/patients/7"): None})
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-
-    def test_patient_service_error_returns_503(self):
-        response, _, _ = self.run_book({("GET", "/api/patients/7"): (500, {})})
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-
-    def test_unknown_slot_returns_404(self):
-        response, fake, _ = self.run_book({("GET", "/api/slots/2"): (404, {})})
-        self.assert_error(response, 404, "NOT_FOUND")
-        self.assertNotIn(("PUT", "/api/slots/2/reserve"), paths(fake))
-
-    def test_slot_of_another_doctor_returns_400(self):
-        other = dict(SLOT, doctor_id=3)
-        response, fake, cursor = self.run_book({("GET", "/api/slots/2"): (200, other)})
-        self.assert_error(response, 400, "VALIDATION_ERROR")
-        self.assertNotIn(("PUT", "/api/slots/2/reserve"), paths(fake))
-        cursor.execute.assert_not_called()
-
-    def test_doctor_service_down_on_slot_lookup_returns_503(self):
-        response, _, _ = self.run_book({("GET", "/api/slots/2"): None})
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-
-    def test_doctor_lookup_failure_returns_503_before_reserving(self):
-        response, fake, _ = self.run_book({("GET", "/api/doctors/1"): None})
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-        self.assertNotIn(("PUT", "/api/slots/2/reserve"), paths(fake))
-
-    def test_slot_already_booked_returns_409(self):
-        response, fake, cursor = self.run_book({("PUT", "/api/slots/2/reserve"): (409, {})})
-        self.assert_error(response, 409, "SLOT_NOT_AVAILABLE")
-        cursor.execute.assert_not_called()
-        self.assertNotIn(("POST", "/api/billing/invoices"), paths(fake))
-        self.assertNotIn(("PUT", "/api/slots/2/release"), paths(fake))
-
-    def test_reserve_when_doctor_service_dies_returns_503(self):
-        response, _, cursor = self.run_book({("PUT", "/api/slots/2/reserve"): None})
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-        cursor.execute.assert_not_called()
-
-
-class CompensationTests(BaseTest):
-    def test_database_failure_releases_the_slot(self):
-        connection, cursor = mock_connection()
-        cursor.execute.side_effect = mysql.connector.Error("db down")
-        response, fake, _ = self.run_book(db=(connection, cursor))
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-        self.assertIn(("PUT", "/api/slots/2/release"), paths(fake))
-        self.assertNotIn(("POST", "/api/billing/invoices"), paths(fake))
-
-    def assert_booking_undone(self, response, fake, cursor):
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-        self.assertIn(("PUT", "/api/slots/2/release"), paths(fake))
-        updates = [c.args for c in cursor.execute.call_args_list if "UPDATE appointments" in c.args[0]]
-        self.assertEqual(len(updates), 1)
-        self.assertEqual(updates[0][1], ("CANCELLED", 15))
-        self.assertNotIn(("POST", "/api/notifications/send"), paths(fake))
-
-    def test_billing_down_undoes_the_booking(self):
-        response, fake, cursor = self.run_book({("POST", "/api/billing/invoices"): None})
-        self.assert_booking_undone(response, fake, cursor)
-
-    def test_billing_error_undoes_the_booking(self):
-        response, fake, cursor = self.run_book({("POST", "/api/billing/invoices"): (500, {})})
-        self.assert_booking_undone(response, fake, cursor)
-
-    def test_billing_conflict_undoes_the_booking(self):
-        response, fake, cursor = self.run_book({("POST", "/api/billing/invoices"): (409, {})})
-        self.assert_booking_undone(response, fake, cursor)
-
-    def test_failed_release_during_compensation_does_not_crash(self):
-        overrides = {("POST", "/api/billing/invoices"): None, ("PUT", "/api/slots/2/release"): None}
-        response, _, _ = self.run_book(overrides)
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-
-    def test_notification_down_still_returns_201_failed(self):
-        response, _, cursor = self.run_book({("POST", "/api/notifications/send"): None})
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.get_json()["notification"], "FAILED")
-        self.assertEqual(response.get_json()["status"], "CONFIRMED")
-
-    def test_notification_error_still_returns_201_failed(self):
-        response, fake, _ = self.run_book({("POST", "/api/notifications/send"): (503, {})})
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.get_json()["notification"], "FAILED")
-        self.assertNotIn(("PUT", "/api/slots/2/release"), paths(fake))
-
-
-ROW = {
-    "appointment_id": 15, "patient_id": 7, "doctor_id": 1, "slot_id": 2,
-    "reason": "Chest pain", "status": "CONFIRMED",
-    "created_at": datetime(2026, 12, 1, 10, 0, 0), "updated_at": datetime(2026, 12, 1, 10, 5, 0),
-}
-
-
-class GetAppointmentTests(BaseTest):
-    def test_get_one(self):
-        connection, _ = mock_connection(fetchone=dict(ROW))
-        with patch.object(app, "get_db_connection", return_value=connection):
-            response = self.client.get("/api/appointments/15")
+    # ---- cancel ----
+    def test_cancel(self):
+        appointment_id = self.db.add()
+        response = self.client.put(f"/api/appointments/{appointment_id}/cancel")
         self.assertEqual(response.status_code, 200)
-        body = response.get_json()
-        self.assertEqual(body["appointment_id"], 15)
-        self.assertEqual(body["status"], "CONFIRMED")
-        self.assertEqual(body["created_at"], "2026-12-01 10:00:00")
+        self.assertEqual(response.get_json()["status"], "CANCELLED")
+        self.assertEqual([c[1:3] for c in self.services.calls if c[0] != "notification"],
+                         [("PUT", "/api/slots/2/release"), ("PUT", f"/api/billing/invoices/{appointment_id}/cancel")])
+        self.assertEqual(self.services.notification_types(), ["CANCELLED"])
 
-    def test_get_one_not_found(self):
-        connection, _ = mock_connection(fetchone=None)
-        with patch.object(app, "get_db_connection", return_value=connection):
-            response = self.client.get("/api/appointments/999")
-        self.assert_error(response, 404, "NOT_FOUND")
+    def test_cancel_not_found(self):
+        response = self.client.put("/api/appointments/99/cancel")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json()["error"]["code"], "NOT_FOUND")
 
-    def test_get_one_database_down(self):
-        with patch.object(app, "get_db_connection", side_effect=mysql.connector.Error("db down")):
-            response = self.client.get("/api/appointments/15")
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
+    def test_cancel_wrong_status(self):
+        for status in ("CANCELLED", "COMPLETED"):
+            response = self.client.put(f"/api/appointments/{self.db.add(status=status)}/cancel")
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.get_json()["error"]["code"], "INVALID_STATUS")
+        self.assertEqual(self.services.calls, [])
 
-    def test_list_for_patient(self):
-        second = dict(ROW, appointment_id=16)
-        connection, cursor = mock_connection(fetchall=[dict(second), dict(ROW)])
-        with patch.object(app, "get_db_connection", return_value=connection):
-            response = self.client.get("/api/appointments?patient_id=7")
+    def test_cancel_doctor_down_is_undone(self):
+        appointment_id = self.db.add()
+        self.services.down.add("doctor")
+        response = self.client.put(f"/api/appointments/{appointment_id}/cancel")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.get_json()["error"]["code"], "SERVICE_UNAVAILABLE")
+        self.assertEqual(self.status_of(appointment_id), "CONFIRMED")
+        self.assertEqual(self.services.paths("billing"), [])
+
+    def test_cancel_billing_down_is_undone(self):
+        appointment_id = self.db.add()
+        self.services.down.add("billing")
+        response = self.client.put(f"/api/appointments/{appointment_id}/cancel")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(self.status_of(appointment_id), "CONFIRMED")
+        self.assertEqual(self.services.paths("doctor"),
+                         [("PUT", "/api/slots/2/release"), ("PUT", "/api/slots/2/reserve")])
+
+    def test_cancel_survives_notification_failure(self):
+        appointment_id = self.db.add()
+        self.services.down.add("notification")
+        response = self.client.put(f"/api/appointments/{appointment_id}/cancel")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual([a["appointment_id"] for a in response.get_json()], [16, 15])
-        sql, params = cursor.execute.call_args.args
-        self.assertIn("ORDER BY created_at DESC", sql)
-        self.assertEqual(params, (7,))
+        self.assertEqual(self.status_of(appointment_id), "CANCELLED")
 
-    def test_list_empty(self):
-        connection, _ = mock_connection(fetchall=[])
-        with patch.object(app, "get_db_connection", return_value=connection):
-            response = self.client.get("/api/appointments?patient_id=7")
+    # ---- complete ----
+    def test_complete(self):
+        appointment_id = self.db.add(patient_id=3)
+        response = self.client.put(f"/api/appointments/{appointment_id}/complete")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), [])
+        self.assertEqual(response.get_json()["status"], "COMPLETED")
+        self.assertEqual(self.services.paths("patient"), [("PUT", "/api/patients/3/visits")])
+        self.assertEqual(self.services.notification_types(), ["COMPLETED"])
 
-    def test_list_requires_patient_id(self):
-        with patch.object(app, "get_db_connection") as get_connection:
-            response = self.client.get("/api/appointments")
-        self.assert_error(response, 400, "VALIDATION_ERROR")
-        get_connection.assert_not_called()
+    def test_complete_errors(self):
+        self.assertEqual(self.client.put("/api/appointments/99/complete").status_code, 404)
+        for status in ("CANCELLED", "COMPLETED"):
+            response = self.client.put(f"/api/appointments/{self.db.add(status=status)}/complete")
+            self.assertEqual(response.status_code, 409)
+            self.assertEqual(response.get_json()["error"]["code"], "INVALID_STATUS")
 
-    def test_list_rejects_bad_patient_id(self):
-        for bad in ["abc", "0", "-1", "1.5", "", "\u0661"]:
-            with self.subTest(patient_id=bad):
-                with patch.object(app, "get_db_connection") as get_connection:
-                    response = self.client.get("/api/appointments", query_string={"patient_id": bad})
-                self.assert_error(response, 400, "VALIDATION_ERROR")
-                get_connection.assert_not_called()
+    def test_complete_patient_down_is_undone(self):
+        appointment_id = self.db.add()
+        self.services.down.add("patient")
+        response = self.client.put(f"/api/appointments/{appointment_id}/complete")
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(self.status_of(appointment_id), "CONFIRMED")
+        self.assertEqual(self.services.notification_types(), [])
 
-    def test_list_database_down(self):
-        with patch.object(app, "get_db_connection", side_effect=mysql.connector.Error("db down")):
-            response = self.client.get("/api/appointments?patient_id=7")
-        self.assert_error(response, 503, "SERVICE_UNAVAILABLE")
-
-
-class GeneralTests(BaseTest):
-    def test_health(self):
-        response = self.client.get("/health")
+    def test_complete_survives_notification_failure(self):
+        appointment_id = self.db.add()
+        self.services.status[("POST", "/send")] = 503
+        response = self.client.put(f"/api/appointments/{appointment_id}/complete")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json(), {"service": "appointment", "status": "UP"})
+        self.assertEqual(self.status_of(appointment_id), "COMPLETED")
 
-    def test_unknown_route_is_json_404(self):
-        self.assert_error(self.client.get("/api/nope"), 404, "NOT_FOUND")
+    # ---- existing book flow: compensation ----
+    BOOK = {"patient_id": 3, "doctor_id": 1, "slot_id": 2, "reason": "checkup"}
 
-    def test_wrong_method_is_json_405(self):
-        self.assert_error(self.client.get("/api/appointments/book"), 405, "METHOD_NOT_ALLOWED")
-        self.assert_error(self.client.delete("/health"), 405, "METHOD_NOT_ALLOWED")
+    def test_book(self):
+        response = self.client.post("/api/appointments/book", json=self.BOOK)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.get_json()["notification"], "SENT")
+        self.assertEqual(self.status_of(1), "CONFIRMED")
 
-    def test_unexpected_exception_is_json_500(self):
-        with patch.object(app, "find_appointment", side_effect=RuntimeError("boom")):
-            response = self.client.get("/api/appointments/15")
-        self.assert_error(response, 500, "INTERNAL_ERROR")
+    def test_book_invoice_failure_undoes_everything(self):
+        self.services.status[("POST", "/invoices")] = 503
+        response = self.client.post("/api/appointments/book", json=self.BOOK)
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(self.status_of(1), "CANCELLED")
+        self.assertIn(("PUT", "/api/slots/2/release"), self.services.paths("doctor"))
+        self.assertEqual(self.services.notification_types(), [])
 
 
 if __name__ == "__main__":

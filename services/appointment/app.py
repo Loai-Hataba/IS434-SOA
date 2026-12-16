@@ -158,6 +158,70 @@ def release_slot(slot_id):
         app.logger.error("Could not release slot %s during compensation", slot_id)
 
 
+def reserve_slot(slot_id):
+    # Compensation for cancel: take the slot back. Never raises, just logs if it fails.
+    response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{slot_id}/reserve")
+    if response is None or response.status_code != 200:
+        app.logger.error("Could not re-reserve slot %s during compensation", slot_id)
+
+
+def change_status(appointment_id, expected, new):
+    # One UPDATE that only matches while the status is still `expected`,
+    # so two requests at the same moment cannot both succeed.
+    connection = cursor = None
+    params = [new, appointment_id, expected]
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE appointments SET status = %s WHERE appointment_id = %s AND status = %s",
+            params=params
+        )
+        connection.commit()
+        return cursor.rowcount == 1
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
+
+def load_confirmed(appointment_id, action):
+    # Step 1 of cancel and complete. Returns (appointment, error_response).
+    try:
+        appointment = find_appointment(appointment_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error reading appointment: %s", exc)
+        return None, error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointment")
+    if appointment is None:
+        return None, error_response(404, "NOT_FOUND", f"Appointment {appointment_id} not found")
+    if appointment["status"] != "CONFIRMED":
+        return None, error_response(
+            409, "INVALID_STATUS",
+            f"Appointment {appointment_id} is {appointment['status']}, only a CONFIRMED appointment can be {action}",
+        )
+    return appointment, None
+
+
+def send_notification(appointment_id, notification_type):
+    # True if it was sent. A failed notification never fails the request.
+    response = call_service(
+        "POST",
+        f"{config.NOTIFICATION_SERVICE_URL}/api/notifications/send",
+        json={"appointment_id": appointment_id, "type": notification_type},
+    )
+    return response is not None and response.status_code == 201
+
+
+def updated_appointment_response(appointment_id):
+    try:
+        appointment = find_appointment(appointment_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error reading appointment: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointment")
+    return jsonify(appointment_to_json(appointment)), 200
+
+
 # ---------- endpoints ----------
 
 @app.get("/health")
@@ -305,6 +369,72 @@ def get_patient_appointments():
         app.logger.error("Database error reading appointments: %s", exc)
         return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointments")
     return jsonify([appointment_to_json(a) for a in appointments]), 200
+
+
+@app.put("/api/appointments/<int:appointment_id>/cancel")
+def cancel_appointment(appointment_id):
+    # Step 1: load it, it must exist and be CONFIRMED
+    appointment, error = load_confirmed(appointment_id, "cancelled")
+    if error:
+        return error
+    slot_id = appointment["slot_id"]
+
+    # Step 2: set the status to CANCELLED
+    try:
+        changed = change_status(appointment_id, "CONFIRMED", "CANCELLED")
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error cancelling appointment: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not cancel the appointment")
+    if not changed:
+        return error_response(409, "INVALID_STATUS", f"Appointment {appointment_id} is no longer CONFIRMED")
+
+    # Step 3: release the slot (409 means it was already free, which is fine)
+    response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{slot_id}/release")
+    if response is None or response.status_code not in (200, 409):
+        set_status(appointment_id, "CONFIRMED")  # compensation: nothing else changed yet
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not release the slot, the cancellation was undone")
+
+    # Step 4: cancel the invoice (409 means it was already cancelled, which is fine)
+    response = call_service("PUT", f"{config.BILLING_SERVICE_URL}/api/billing/invoices/{appointment_id}/cancel")
+    if response is None or response.status_code not in (200, 409):
+        reserve_slot(slot_id)  # compensation: take the slot back and restore the appointment
+        set_status(appointment_id, "CONFIRMED")
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not cancel the invoice, the cancellation was undone")
+
+    # Step 5: notify. If this fails the cancellation still succeeds.
+    send_notification(appointment_id, "CANCELLED")
+
+    # Step 6: return the updated appointment
+    return updated_appointment_response(appointment_id)
+
+
+@app.put("/api/appointments/<int:appointment_id>/complete")
+def complete_appointment(appointment_id):
+    # Step 1: load it, it must exist and be CONFIRMED
+    appointment, error = load_confirmed(appointment_id, "completed")
+    if error:
+        return error
+
+    # Step 2: set the status to COMPLETED
+    try:
+        changed = change_status(appointment_id, "CONFIRMED", "COMPLETED")
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error completing appointment: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not complete the appointment")
+    if not changed:
+        return error_response(409, "INVALID_STATUS", f"Appointment {appointment_id} is no longer CONFIRMED")
+
+    # Step 3: add 1 to the patient's completed visits (this feeds the loyalty discount)
+    response = call_service("PUT", f"{config.PATIENT_SERVICE_URL}/api/patients/{appointment['patient_id']}/visits")
+    if response is None or response.status_code != 200:
+        set_status(appointment_id, "CONFIRMED")  # compensation: the visit was not counted
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not update the patient's visits, the completion was undone")
+
+    # Step 4: notify. If this fails the completion still succeeds.
+    send_notification(appointment_id, "COMPLETED")
+
+    # Step 5: return the updated appointment
+    return updated_appointment_response(appointment_id)
 
 
 if __name__ == "__main__":
