@@ -115,6 +115,22 @@ def set_status(appointment_id, status):
         if connection is not None and connection.is_connected():
             connection.close()
 
+def update_slot_id(appointment_id, new_slot_id):
+    connection = cursor = None
+    try:
+        connection = get_db_connection()
+        cursor = connection.cursor()
+        cursor.execute(
+            "UPDATE appointments SET slot_id = %s WHERE appointment_id = %s",
+            (new_slot_id, appointment_id),
+        )
+        connection.commit()
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None and connection.is_connected():
+            connection.close()
+
 
 def find_appointment(appointment_id):
     connection = cursor = None
@@ -157,6 +173,14 @@ def release_slot(slot_id):
     if response is None or response.status_code != 200:
         app.logger.error("Could not release slot %s during compensation", slot_id)
 
+def undo_reschedule(old_slot_id, new_slot_id, old_slot_was_released):
+    # Put things back the way they were. Never raises, it only logs.
+    if old_slot_was_released:
+        # The old slot was already freed, so take it back for this appointment
+        response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{old_slot_id}/reserve")
+        if response is None or response.status_code != 200:
+            app.logger.error("Could not re-reserve old slot %s while undoing a reschedule", old_slot_id)
+    release_slot(new_slot_id)
 
 def reserve_slot(slot_id):
     # Compensation for cancel: take the slot back. Never raises, just logs if it fails.
@@ -353,6 +377,94 @@ def get_appointment(appointment_id):
     if appointment is None:
         return error_response(404, "NOT_FOUND", f"Appointment {appointment_id} not found")
     return jsonify(appointment_to_json(appointment)), 200
+
+
+@app.put("/api/appointments/<int:appointment_id>/reschedule")
+def reschedule_appointment(appointment_id):
+    body = read_json_body()
+    if body is None:
+        return error_response(400, "VALIDATION_ERROR", "A JSON request body is required")
+    new_slot_id = body.get("new_slot_id")
+    if not is_positive_int(new_slot_id):
+        return error_response(400, "VALIDATION_ERROR", "new_slot_id must be a positive integer")
+
+    # 1. Load the appointment. Only a CONFIRMED one can be rescheduled.
+    try:
+        appointment = find_appointment(appointment_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error reading appointment: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointment")
+    if appointment is None:
+        return error_response(404, "NOT_FOUND", f"Appointment {appointment_id} not found")
+    if appointment["status"] != "CONFIRMED":
+        return error_response(409, "INVALID_STATUS",
+                              f"Appointment {appointment_id} is {appointment['status']}, only CONFIRMED can be rescheduled")
+    old_slot_id = appointment["slot_id"]
+    if new_slot_id == old_slot_id:
+        return error_response(400, "VALIDATION_ERROR", "The new slot is the same as the current slot")
+
+    # 2. The new slot must exist and belong to the same doctor
+    response = call_service("GET", f"{config.DOCTOR_SERVICE_URL}/api/slots/{new_slot_id}")
+    if response is None:
+        return error_response(503, "SERVICE_UNAVAILABLE", "Doctor service is unavailable")
+    if response.status_code == 404:
+        return error_response(404, "NOT_FOUND", f"Slot {new_slot_id} not found")
+    if response.status_code != 200:
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not check the new slot")
+    new_slot = get_json(response)
+    if new_slot.get("doctor_id") != appointment["doctor_id"]:
+        return error_response(400, "VALIDATION_ERROR", "The new slot must belong to the same doctor")
+
+    # 3. Reserve the NEW slot first
+    response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{new_slot_id}/reserve")
+    if response is None:
+        return error_response(503, "SERVICE_UNAVAILABLE", "Doctor service is unavailable")
+    if response.status_code == 409:
+        return error_response(409, "SLOT_NOT_AVAILABLE", f"Slot {new_slot_id} is already booked")
+    if response.status_code == 404:
+        return error_response(404, "NOT_FOUND", f"Slot {new_slot_id} not found")
+    if response.status_code != 200:
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not reserve the new slot")
+
+    # 4. Then release the OLD slot. If that fails, give the new slot back.
+    response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{old_slot_id}/release")
+    if response is None or response.status_code != 200:
+        undo_reschedule(old_slot_id, new_slot_id, False)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not release the old slot, nothing was changed")
+
+    # 5. Point the appointment at the new slot. If that fails, undo steps 3 and 4.
+    try:
+        update_slot_id(appointment_id, new_slot_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error rescheduling appointment: %s", exc)
+        undo_reschedule(old_slot_id, new_slot_id, True)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not update the appointment, nothing was changed")
+
+    # 6. Notify. If this fails the reschedule still succeeds. The invoice does not change.
+    response = call_service(
+        "POST",
+        f"{config.NOTIFICATION_SERVICE_URL}/api/notifications/send",
+        json={"appointment_id": appointment_id, "type": "RESCHEDULED"},
+    )
+    notification = "SENT" if response is not None and response.status_code == 201 else "FAILED"
+
+    # 7. Return the updated appointment
+    try:
+        updated = find_appointment(appointment_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error re-reading appointment: %s", exc)
+        updated = None
+    if updated is None:
+        updated = appointment
+        updated["slot_id"] = new_slot_id
+    result = appointment_to_json(updated)
+    result["slot"] = {
+        "slot_id": new_slot_id,
+        "slot_date": new_slot.get("slot_date"),
+        "start_time": new_slot.get("start_time"),
+    }
+    result["notification"] = notification
+    return jsonify(result), 200
 
 
 @app.get("/api/appointments")
