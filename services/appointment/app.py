@@ -1,3 +1,5 @@
+from datetime import date
+
 import mysql.connector
 import requests
 from flask import Flask, jsonify, request
@@ -149,15 +151,16 @@ def find_appointment(appointment_id):
             connection.close()
 
 
-def find_patient_appointments(patient_id):
+def find_appointments(*, patient_id=None, doctor_id=None):
+    column, value = ("patient_id", patient_id) if patient_id is not None else ("doctor_id", doctor_id)
     connection = cursor = None
     try:
         connection = get_db_connection()
         cursor = connection.cursor(dictionary=True)
         cursor.execute(
-            f"SELECT {APPOINTMENT_COLUMNS} FROM appointments WHERE patient_id = %s "
+            f"SELECT {APPOINTMENT_COLUMNS} FROM appointments WHERE {column} = %s "
             "ORDER BY created_at DESC, appointment_id DESC",
-            (patient_id,),
+            (value,),
         )
         return cursor.fetchall()
     finally:
@@ -467,16 +470,56 @@ def reschedule_appointment(appointment_id):
     return jsonify(result), 200
 
 
+def doctor_schedule(doctor_id, day):
+    if not doctor_id or not doctor_id.isascii() or not doctor_id.isdigit() or len(doctor_id) > 10 or int(doctor_id) < 1:
+        return error_response(400, "VALIDATION_ERROR", "A positive doctor_id is required")
+    try:
+        if date.fromisoformat(day or "").isoformat() != day:
+            raise ValueError
+    except ValueError:
+        return error_response(400, "VALIDATION_ERROR", "Use a valid date in YYYY-MM-DD format")
+
+    try:
+        rows = find_appointments(doctor_id=int(doctor_id))
+    except mysql.connector.Error:
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointments")
+
+    visits = []
+    names = {}
+    for row in rows:
+        response = call_service("GET", f"{config.DOCTOR_SERVICE_URL}/api/slots/{row['slot_id']}")
+        slot = get_json(response) if response is not None and response.status_code == 200 else {}
+        if not slot.get("slot_date") or not slot.get("start_time") or slot.get("doctor_id") != row["doctor_id"]:
+            return error_response(503, "SERVICE_UNAVAILABLE", "Could not load the appointment time")
+        if slot["slot_date"] != day:
+            continue
+
+        patient_id = row["patient_id"]
+        if patient_id not in names:
+            response = call_service("GET", f"{config.PATIENT_SERVICE_URL}/api/patients/{patient_id}")
+            profile = get_json(response) if response is not None and response.status_code == 200 else {}
+            if not profile.get("name"):
+                return error_response(503, "SERVICE_UNAVAILABLE", "Could not load the patient name")
+            names[patient_id] = profile["name"]
+        visits.append(dict(appointment_to_json(row), patient_name=names[patient_id],
+                           slot_date=day, start_time=slot["start_time"]))
+    return jsonify(sorted(visits, key=lambda visit: visit["start_time"]))
+
+
 @app.get("/api/appointments")
-def get_patient_appointments():
+def get_appointments():
     patient_id = request.args.get("patient_id")
+    if "doctor_id" in request.args or "date" in request.args:
+        if patient_id is not None:
+            return error_response(400, "VALIDATION_ERROR", "Choose either a patient or a doctor's schedule")
+        return doctor_schedule(request.args.get("doctor_id"), request.args.get("date"))
     if patient_id is None:
         return error_response(400, "VALIDATION_ERROR", "patient_id is required")
     if not patient_id.isascii() or not patient_id.isdigit() or int(patient_id) < 1:
         return error_response(400, "VALIDATION_ERROR", "patient_id must be a positive integer")
 
     try:
-        appointments = find_patient_appointments(int(patient_id))
+        appointments = find_appointments(patient_id=int(patient_id))
     except mysql.connector.Error as exc:
         app.logger.error("Database error reading appointments: %s", exc)
         return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointments")

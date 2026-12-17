@@ -2,6 +2,7 @@ package medibook;
 
 public final class ServiceConfig {
     public static final String TEAM_NUMBER = "16";
+    public static final String APPOINTMENT_SERVICE_URL = url("APPOINTMENT_SERVICE_URL", "http://localhost:5001");
     public static final String DOCTOR_SERVICE_URL = url("DOCTOR_SERVICE_URL", "http://localhost:5002");
     public static final String PATIENT_SERVICE_URL = url("PATIENT_SERVICE_URL", "http://localhost:5004");
 

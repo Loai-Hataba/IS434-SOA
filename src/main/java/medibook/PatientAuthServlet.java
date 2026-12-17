@@ -94,7 +94,8 @@ public final class PatientAuthServlet extends HttpServlet {
                     request.changeSessionId();
                     session.setAttribute("patientId", patientId.intValue());
                     session.setAttribute("patientName", patientName.textValue());
-                    response.sendRedirect(request.getContextPath() + "/doctors");
+                    String destination = "doctor".equals(request.getParameter("next")) ? "/doctor" : "/doctors";
+                    response.sendRedirect(request.getContextPath() + destination);
                     return;
                 }
             } else {

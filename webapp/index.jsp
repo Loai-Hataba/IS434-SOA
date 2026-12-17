@@ -69,7 +69,10 @@
 
   <main class="form-panel">
     <div class="card wide">
-      <h1>Doctors</h1>
+      <div class="doctor-nav">
+        <h1>Doctors</h1>
+        <a class="dashboard-link" href="<%= ctx %>/doctor">Doctor dashboard</a>
+      </div>
       <p class="lead">Choose one to open their available slots.</p>
 
       <form class="filters" method="get" action="<%= ctx %>/doctors">

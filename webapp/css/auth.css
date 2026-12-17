@@ -150,6 +150,38 @@ body {
   background: #d1e7dd;
 }
 
+.doctor-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.doctor-nav a {
+  color: #086572;
+  font-weight: 700;
+}
+
+.doctor-nav .dashboard-link, .btn.dashboard-login {
+  display: inline-block;
+  padding: 10px 16px;
+  color: #095a65;
+  background: #e2f4f5;
+  border: 1px solid #87c2ca;
+  border-radius: 7px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.doctor-nav .dashboard-link:hover, .btn.dashboard-login:hover {
+  background: #c8e9ed;
+}
+
+.btn.dashboard-login { margin-top: 12px; }
+.topbar .doctor-nav { justify-content: flex-start; }
+
 .switch {
   margin: 22px 0 0;
   color: #5d737a;

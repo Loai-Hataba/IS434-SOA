@@ -1,0 +1,4 @@
+<nav class="doctor-nav" aria-label="Doctor navigation">
+  <a href="<%= request.getContextPath() %>/doctors">All doctors</a>
+  <a class="dashboard-link" href="<%= request.getContextPath() %>/doctor">Doctor dashboard</a>
+</nav>

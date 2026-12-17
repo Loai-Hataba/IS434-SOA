@@ -114,9 +114,7 @@
     <div class="topbar-inner">
         <a class="brand-name" href="<%= ctx %>/doctors">MediBook-16</a>
 
-        <nav>
-            <a href="<%= ctx %>/doctors">Doctors</a>
-        </nav>
+        <%@ include file="/WEB-INF/doctor-nav.jspf" %>
     </div>
 </header>
 

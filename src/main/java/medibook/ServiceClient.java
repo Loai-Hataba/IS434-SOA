@@ -30,6 +30,13 @@ public final class ServiceClient {
         return send(request);
     }
 
+    public static ApiResult put(String url) throws IOException, InterruptedException {
+        return send(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(10))
+                .PUT(HttpRequest.BodyPublishers.noBody())
+                .build());
+    }
+
     public static ApiResult post(String url, Object body) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))

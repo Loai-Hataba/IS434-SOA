@@ -1,9 +1,9 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="medibook.PatientApi" %>
 <%
-    // Already logged in? Skip the form.
+    boolean dashboardLogin = "doctor".equals(request.getParameter("next"));
     if (session.getAttribute("patientId") != null) {
-        response.sendRedirect(request.getContextPath() + "/doctors");
+        response.sendRedirect(request.getContextPath() + (dashboardLogin ? "/doctor" : "/doctors"));
         return;
     }
     String error = (String) request.getAttribute("error");
@@ -41,7 +41,7 @@
 
   <main class="form-panel">
     <div class="card">
-      <h1>Log in</h1>
+      <h1><%= dashboardLogin ? "Doctor dashboard" : "Log in" %></h1>
       <p class="lead">Use the email you registered with.</p>
 
       <% if (justRegistered) { %>
@@ -64,7 +64,13 @@
                  autocomplete="current-password" required>
         </div>
 
-        <button class="btn" type="submit">Log in</button>
+        <% if (dashboardLogin) { %>
+          <button class="btn" type="submit" name="next" value="doctor">Log in to doctor dashboard</button>
+          <p class="switch"><a href="<%= ctx %>/login.jsp">Back to patient login</a></p>
+        <% } else { %>
+          <button class="btn" type="submit">Log in</button>
+          <button class="btn dashboard-login" type="submit" name="next" value="doctor">Log in to doctor dashboard</button>
+        <% } %>
       </form>
 
       <p class="switch">New patient? <a href="<%= ctx %>/register.jsp">Create an account</a></p>

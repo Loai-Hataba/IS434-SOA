@@ -102,6 +102,7 @@
       </form>
 
       <p class="switch">Already registered? <a href="<%= ctx %>/login.jsp">Log in</a></p>
+      <p class="switch"><a href="<%= ctx %>/login.jsp?next=doctor">Log in to doctor dashboard</a></p>
     </div>
   </main>
 

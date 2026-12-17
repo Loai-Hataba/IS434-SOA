@@ -69,6 +69,7 @@
 
   <main class="form-panel">
     <div class="card wide">
+      <%@ include file="/WEB-INF/doctor-nav.jspf" %>
       <% if (doctor != null) { %>
         <h1><%= PatientApi.escapeHtml(doctor.path("name").asText()) %></h1>
         <p class="meta">
@@ -119,7 +120,6 @@
            } %>
       <% } %>
 
-      <p class="switch"><a href="<%= ctx %>/doctors">All doctors</a></p>
     </div>
   </main>
 
