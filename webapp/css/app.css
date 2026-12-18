@@ -1,0 +1,69 @@
+/* Shared styles for book.jsp and confirmation.jsp. Loaded after auth.css. */
+
+body { min-height: 100vh; }
+
+/* ---------- top bar ---------- */
+.topbar { background: #123d4a; color: #fff; }
+.topbar-inner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 12px; width: min(980px, 92%); margin: 0 auto; padding: 16px 0;
+}
+.topbar .brand-name { color: #fff; text-decoration: none; font-size: 22px; font-weight: 700; }
+.topbar .doctor-nav { margin: 0; gap: 16px; }
+.topbar .doctor-nav a:not(.dashboard-link) { color: #fff; }
+
+/* ---------- page layout ---------- */
+.page { width: min(980px, 92%); margin: 0 auto; padding: 36px 0 56px; }
+.page h1 { margin: 0 0 8px; font-size: 32px; }
+.page .lead { margin: 0 0 26px; }
+.page .alert { margin-bottom: 22px; }
+.page .alert a { margin-left: 10px; font-weight: 700; color: inherit; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+.panel {
+  padding: 26px; background: #fff; border: 1px solid #dce7e9; border-radius: 16px;
+  box-shadow: 0 12px 35px #17333d12;
+}
+.panel h2 { margin: 0 0 16px; font-size: 21px; }
+
+/* ---------- when (date + time pills) ---------- */
+.when { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.when span { padding: 10px 14px; border: 1px solid #bdcdd1; border-radius: 8px; font-weight: 700; }
+.when .picked { color: #fff; background: #123d4a; border-color: #123d4a; }
+
+/* ---------- label / value rows ---------- */
+.facts { margin: 0; }
+.facts > div {
+  display: flex; justify-content: space-between; gap: 16px; padding: 11px 0;
+  border-top: 1px solid #e7eff0;
+}
+.facts > div:first-child { border-top: 0; }
+.facts dt { color: #5d737a; }
+.facts dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.facts .total { margin-top: 6px; padding-top: 14px; border-top: 2px solid #123d4a; font-size: 19px; }
+.facts .total dt { color: #17333d; font-weight: 700; }
+.facts .total dd { color: #087d89; }
+
+.note { margin: 14px 0 0; color: #60777d; font-size: 14px; }
+
+/* ---------- booking form ---------- */
+.panel textarea {
+  width: 100%; min-height: 110px; padding: 10px 12px; border: 1px solid #bdcdd1; border-radius: 7px;
+  color: #17333d; background: #fff; font: inherit; resize: vertical;
+}
+.panel textarea:focus { border-color: #207b89; outline: 3px solid #a9d9df; }
+.btn[disabled] { opacity: .55; cursor: not-allowed; }
+.page a.btn { display: inline-block; width: auto; padding: 13px 22px; text-align: center; text-decoration: none; }
+
+/* ---------- confirmation buttons ---------- */
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.actions .btn, .actions a.btn { width: auto; margin: 0; }
+.btn.secondary { color: #086572; background: #fff; border: 1px solid #087d89; }
+.btn.secondary:hover { background: #e9f8f8; }
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: 1fr; }
+  .page { padding: 24px 0 40px; }
+  .panel { padding: 20px 16px; }
+}

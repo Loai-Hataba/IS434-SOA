@@ -13,6 +13,10 @@ import java.time.Duration;
 public final class ServiceClient {
     public static final String UNAVAILABLE = "This service is temporarily unavailable, please try again.";
 
+    // Book, cancel and quote make several calls between services, so the reply can
+    // legitimately take longer than the 3 s that a single Flask call is allowed.
+    private static final Duration SLOW_TIMEOUT = Duration.ofSeconds(15);
+
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
@@ -32,15 +36,23 @@ public final class ServiceClient {
 
     public static ApiResult put(String url) throws IOException, InterruptedException {
         return send(HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(10))
+                .timeout(SLOW_TIMEOUT)
                 .PUT(HttpRequest.BodyPublishers.noBody())
+                .build());
+    }
+
+    public static ApiResult put(String url, Object body) throws IOException, InterruptedException {
+        return send(HttpRequest.newBuilder(URI.create(url))
+                .timeout(SLOW_TIMEOUT)
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)))
                 .build());
     }
 
     public static ApiResult post(String url, Object body) throws IOException, InterruptedException {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(url))
-                .timeout(Duration.ofSeconds(3))
+                .timeout(SLOW_TIMEOUT)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body)))
                 .build();

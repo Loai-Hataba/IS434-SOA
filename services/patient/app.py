@@ -227,5 +227,38 @@ def handle_500(e):
     return error_response(500, "INTERNAL_ERROR", "Unexpected server error")
 
 
+@app.get("/api/patients/<int:patient_id>/appointments")
+def get_patient_appointments(patient_id):
+    # Profile + the list of appointments, which comes from the Appointment service.
+    try:
+        patient = fetch_profile(patient_id)
+    except mysql.connector.Error as exc:
+        app.logger.error("Database error reading patient: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the patient")
+    if patient is None:
+        return error_response(404, "NOT_FOUND", f"Patient {patient_id} not found")
+
+    try:
+        response = requests.get(
+            f"{config.APPOINTMENT_SERVICE_URL}/api/appointments",
+            params={"patient_id": patient_id},
+            timeout=3,
+        )
+    except requests.RequestException as exc:
+        app.logger.error("Appointment service unavailable: %s", exc)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Appointment service is unavailable")
+    if response.status_code != 200:
+        app.logger.error("Appointment service returned HTTP %s", response.status_code)
+        return error_response(503, "SERVICE_UNAVAILABLE", "Could not read the appointments")
+    try:
+        appointments = response.json()
+    except ValueError:
+        return error_response(503, "SERVICE_UNAVAILABLE", "Bad reply from the Appointment service")
+    if not isinstance(appointments, list):
+        return error_response(503, "SERVICE_UNAVAILABLE", "Bad reply from the Appointment service")
+
+    patient["appointments"] = appointments
+    return jsonify(patient), 200
+
 if __name__ == "__main__":
     app.run(port=config.SERVICE_PORT)

@@ -36,6 +36,8 @@
     .filters .btn { width: auto; margin: 0; padding: 12px 18px; }
     .day-heading { margin: 18px 0 10px; font-size: 18px; }
     .slot-grid { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 8px; padding: 0; list-style: none; }
+    .slot-grid a { text-decoration: none; }
+    .slot-grid a:hover span, .slot-grid a:focus span { border-color: #087d89; background: #e9f8f8; }
     .slot-grid span {
       display: block;
       min-width: 88px;
@@ -111,7 +113,10 @@
           <ul class="slot-grid">
                <% } %>
             <li>
-              <span><%= PatientApi.escapeHtml(slot.path("start_time").asText()) %></span>
+              <a href="<%= ctx %>/quote?doctor_id=<%= PatientApi.escapeHtml(doctorId) %>&amp;slot_id=<%= slot.path("slot_id").asInt() %>"
+                 title="Book this time">
+                <span><%= PatientApi.escapeHtml(slot.path("start_time").asText()) %></span>
+              </a>
             </li>
              <% }
              if (open) { %>

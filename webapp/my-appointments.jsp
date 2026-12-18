@@ -57,6 +57,9 @@
     .btn.cancel { width: auto; margin: 0; padding: 9px 16px; color: #842029; background: #fff;
                   border: 1px solid #c9525e; cursor: pointer; }
     .btn.cancel:hover { background: #f8d7da; }
+    a.btn.resched { display: inline-block; width: auto; margin: 0; padding: 9px 16px; color: #086572;
+                    background: #fff; border: 1px solid #087d89; text-align: center; text-decoration: none; }
+    a.btn.resched:hover { background: #e9f8f8; }
     @media (max-width: 560px) {
       .appt { grid-template-columns: 1fr; }
       .actions { align-items: flex-start; }
@@ -99,6 +102,7 @@
           <div class="actions">
             <span class="badge" data-status="<%= PatientApi.escapeHtml(status) %>"><%= PatientApi.escapeHtml(status.toLowerCase()) %></span>
             <% if ("CONFIRMED".equals(status)) { %>
+              <a class="btn resched" href="<%= ctx %>/reschedule?appointment_id=<%= PatientApi.escapeHtml(id) %>">Reschedule</a>
               <form method="post" action="<%= ctx %>/cancel"
                     onsubmit="return confirm('Cancel appointment #<%= PatientApi.escapeHtml(id) %>?');">
                 <input type="hidden" name="appointment_id" value="<%= PatientApi.escapeHtml(id) %>">
