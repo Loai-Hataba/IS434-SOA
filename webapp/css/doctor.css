@@ -1,6 +1,6 @@
 header { background: #123d4a; color: white; }
 nav, main { width: min(940px, 92%); margin: auto; }
-nav { display: flex; justify-content: space-between; align-items: center; padding: 21px 0; }
+nav { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding: 21px 0; }
 nav strong { font-size: 22px; }
 nav a { color: white; text-underline-offset: 4px; }
 main { padding: 40px 0; }

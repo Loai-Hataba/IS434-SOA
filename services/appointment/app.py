@@ -171,10 +171,12 @@ def find_appointments(*, patient_id=None, doctor_id=None):
 
 
 def release_slot(slot_id):
-    # Compensation: give the slot back. Never raises, just logs if it fails.
+    # Report failed compensation so callers can flag inconsistent state.
     response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{slot_id}/release")
     if response is None or response.status_code != 200:
         app.logger.error("Could not release slot %s during compensation", slot_id)
+        return False
+    return True
 
 def undo_reschedule(old_slot_id, new_slot_id, old_slot_was_released):
     # Put things back the way they were. Never raises, it only logs.
@@ -190,6 +192,8 @@ def reserve_slot(slot_id):
     response = call_service("PUT", f"{config.DOCTOR_SERVICE_URL}/api/slots/{slot_id}/reserve")
     if response is None or response.status_code != 200:
         app.logger.error("Could not re-reserve slot %s during compensation", slot_id)
+        return False
+    return True
 
 
 def change_status(appointment_id, expected, new):
@@ -334,8 +338,11 @@ def book_appointment():
         json={"appointment_id": appointment_id, "patient_id": patient_id, "doctor_id": doctor_id},
     )
     if response is None or response.status_code != 201:
-        release_slot(slot_id)
-        set_status(appointment_id, "CANCELLED")
+        released = release_slot(slot_id)
+        cancelled = set_status(appointment_id, "CANCELLED")
+        if not (released and cancelled):
+            app.logger.error("Booking %s requires manual reconciliation", appointment_id)
+            return error_response(503, "SERVICE_UNAVAILABLE", "Booking failed and rollback was incomplete. Please contact the clinic.")
         return error_response(503, "SERVICE_UNAVAILABLE", "Could not create the invoice, the booking was undone")
     invoice = get_json(response)
 
@@ -552,8 +559,12 @@ def cancel_appointment(appointment_id):
     # Step 4: cancel the invoice (409 means it was already cancelled, which is fine)
     response = call_service("PUT", f"{config.BILLING_SERVICE_URL}/api/billing/invoices/{appointment_id}/cancel")
     if response is None or response.status_code not in (200, 409):
-        reserve_slot(slot_id)  # compensation: take the slot back and restore the appointment
-        set_status(appointment_id, "CONFIRMED")
+        if not reserve_slot(slot_id):
+            app.logger.error("Reconcile cancelled appointment %s and its invoice", appointment_id)
+            return error_response(503, "SERVICE_UNAVAILABLE", "The slot could not be recovered. Please contact the clinic to check the invoice.")
+        if not set_status(appointment_id, "CONFIRMED"):
+            release_slot(slot_id)
+            return error_response(503, "SERVICE_UNAVAILABLE", "Cancellation could not be reversed. Please contact the clinic.")
         return error_response(503, "SERVICE_UNAVAILABLE", "Could not cancel the invoice, the cancellation was undone")
 
     # Step 5: notify. If this fails the cancellation still succeeds.

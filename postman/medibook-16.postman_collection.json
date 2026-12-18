@@ -2,7 +2,7 @@
     "info": {
         "name": "medibook-16",
         "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-        "description": "medibook-16 collection. Predefined Postman requests for testing the different endpoints (Phases 1 and 2)."
+        "description": "MediBook-16, phases 1 to 3. Use a disposable database. Run Phase 3 workflow after registration with a valid patient_id and two available slots for doctor 2. Run outage cases individually."
     },
     "variable": [
         {
@@ -2100,6 +2100,715 @@
                             }
                         }
                     }
+                }
+            ]
+        },
+        {
+            "name": "Phase 3 workflow",
+            "item": [
+                {
+                    "name": "Pick two available slots for Dr. Hany",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{doctors_url}}/api/doctors/2/slots",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Two slots available\", () => pm.expect(result.length).to.be.at.least(2));\nif (result.length < 2) { pm.execution.setNextRequest(null); } else {\n pm.collectionVariables.set(\"phase3_slot\",result[0].slot_id);\n pm.collectionVariables.set(\"phase3_new\",result[1].slot_id);\n pm.collectionVariables.set(\"phase3_day\",result[0].slot_date);\n}"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Patient history",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{patient_url}}/api/patients/{{patient_id}}/appointments",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"History\",()=>pm.expect(result.appointments).to.be.an(\"array\"));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Unknown patient",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{patient_url}}/api/patients/999999/appointments",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Book a confirmed visit",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{appointments_url}}/api/appointments/book",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"doctor_id\":2,\"slot_id\":{{phase3_slot}},\"patient_id\":{{patient_id}},\"reason\":\"Phase 3 demo\"}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                                    "const result = pm.response.json();",
+                                    "pm.collectionVariables.set(\"phase3_id\",result.appointment_id);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Daily dashboard with patient names",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{appointments_url}}/api/appointments?doctor_id=2&date={{phase3_day}}",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Named visit\",()=>pm.expect(result.some(x=>x.appointment_id==pm.collectionVariables.get(\"phase3_id\") && !!x.patient_name)).to.eql(true));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Invalid calendar date",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{appointments_url}}/api/appointments?doctor_id=2&date=2026-02-30",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Missing doctor ID",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{appointments_url}}/api/appointments?date=2026-12-27",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Missing appointment - cancel",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/999999/cancel",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Missing appointment - complete",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/999999/complete",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Missing appointment - reschedule",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/999999/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":{{phase3_new}}}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Missing replacement slot",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject current slot",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":{{phase3_slot}}}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject missing slot",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":999999}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Read slot belonging to another doctor",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{doctors_url}}/api/doctors/3/slots",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "if(result.length) pm.collectionVariables.set(\"other_slot\",result[0].slot_id);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject another doctor",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":{{other_slot}}}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reschedule confirmed visit",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":{{phase3_new}}}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Moved\",()=>pm.expect(result.slot_id).to.eql(Number(pm.collectionVariables.get(\"phase3_new\"))));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Cancel moved visit",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/cancel",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Cancelled\",()=>pm.expect(result.status).to.eql(\"CANCELLED\"));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject cancelled visit - cancel",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/cancel",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject cancelled visit - complete",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/complete",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject cancelled visit - reschedule",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":{{phase3_new}}}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Book released slot",
+                    "request": {
+                        "method": "POST",
+                        "url": "{{appointments_url}}/api/appointments/book",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"doctor_id\":2,\"slot_id\":{{phase3_new}},\"patient_id\":{{patient_id}},\"reason\":\"Phase 3 demo\"}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                                    "const result = pm.response.json();",
+                                    "pm.collectionVariables.set(\"phase3_id\",result.appointment_id);"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Complete visit",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/complete",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Completed\",()=>pm.expect(result.status).to.eql(\"COMPLETED\"));"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Reject duplicate completion",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{phase3_id}}/complete",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Check messages after reschedule and completion",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{notifications_url}}/api/notifications?patient_id={{patient_id}}",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                                    "const result = pm.response.json();",
+                                    "for (const t of [\"RESCHEDULED\",\"COMPLETED\"]) pm.test(t,()=>pm.expect(result.filter(x=>x.type===t).length).to.be.at.least(2));"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "name": "Phase 3 outages - manual, restore each service before the next test",
+            "item": [
+                {
+                    "name": "Stop Appointment then read patient history",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{patient_url}}/api/patients/{{patient_id}}/appointments",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Stop Doctor after at least one booking for doctor 2",
+                    "request": {
+                        "method": "GET",
+                        "url": "{{appointments_url}}/api/appointments?doctor_id=2&date={{phase3_day}}",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Stop Billing and use a confirmed appointment - cancel",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{booked_appointment_id}}/cancel",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Stop Patient and use a confirmed appointment - complete",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{booked_appointment_id}}/complete",
+                        "header": []
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
+                },
+                {
+                    "name": "Stop Doctor and use a confirmed appointment - reschedule",
+                    "request": {
+                        "method": "PUT",
+                        "url": "{{appointments_url}}/api/appointments/{{booked_appointment_id}}/reschedule",
+                        "header": [
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json"
+                            }
+                        ],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\"new_slot_id\":{{phase3_new}}}"
+                        }
+                    },
+                    "event": [
+                        {
+                            "listen": "test",
+                            "script": {
+                                "type": "text/javascript",
+                                "exec": [
+                                    "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                                    "const result = pm.response.json();",
+                                    "pm.test(\"Structured error\", () => { pm.expect(result.error.code).to.be.a(\"string\"); pm.expect(result.error.message).to.be.a(\"string\"); });"
+                                ]
+                            }
+                        }
+                    ]
                 }
             ]
         }

@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="<%= ctx %>/css/doctor.css">
 </head>
 <body>
-<header><nav><strong>MediBook-16</strong><a href="<%= ctx %>/doctors">All doctors</a></nav></header>
+<header><nav><strong>MediBook-16</strong><a href="<%= ctx %>/my-appointments">My appointments</a><a href="<%= ctx %>/doctors">All doctors</a></nav></header>
 <main>
   <h1>Doctor dashboard</h1>
   <% if (selected == null) { %>

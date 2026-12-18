@@ -43,6 +43,10 @@ public final class QuoteServlet extends HttpServlet {
             getServletContext().log("Quote request failed", ex);
             request.setAttribute("error", ServiceClient.UNAVAILABLE);
         }
+        if (request.getAttribute("error") != null) {
+            AppSupport.forwardError(request, response, (String) request.getAttribute("error"));
+            return;
+        }
         request.getRequestDispatcher("/book.jsp").forward(request, response);
     }
 

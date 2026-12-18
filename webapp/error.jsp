@@ -1,7 +1,10 @@
 <%@ page contentType="text/html;charset=UTF-8" import="medibook.PatientApi" %>
 <%
-    // No login check here on purpose: an error page must always be able to show its message,
-    // otherwise an error with no session would redirect to login and the message would be lost.
+    // Allow an authentication servlet to show its error before a session exists.
+    if (session.getAttribute("patientId") == null && request.getAttribute("error") == null) {
+        response.sendRedirect(request.getContextPath() + "/login.jsp");
+        return;
+    }
     String message = (String) request.getAttribute("error");
     boolean signedIn = session.getAttribute("patientId") != null;
     String ctx = request.getContextPath();
@@ -27,7 +30,8 @@
         <a href="<%= ctx %>/doctors">All doctors</a>
       </p>
     <% } else { %>
-      <p class="switch"><a href="<%= ctx %>/login.jsp">Back to login</a></p>
+      <p class="switch"><a href="<%= ctx %>/login.jsp">Back to login</a> or
+        <a href="<%= ctx %>/register.jsp">register</a></p>
     <% } %>
   </div>
 </main>

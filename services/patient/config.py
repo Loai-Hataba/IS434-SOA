@@ -1,7 +1,6 @@
 import os 
 from dotenv import load_dotenv
-# Patients Service - configuration (port 5004).
-# This service as of now is calling the billing service to get the insurance plan details (wallahy mesh ai ana ely kateb ahooo)
+# Patient Service (5004) validates plans through Billing and reads visits through Appointment.
 
 load_dotenv() 
 
@@ -16,4 +15,5 @@ DB_CONFIG = {
     "database": os.getenv("DATABASE_NAME"),
 }
 
+APPOINTMENT_SERVICE_URL = os.getenv("APPOINTMENT_SERVICE_URL", "http://localhost:5001")
 BILLING_SERVICE_URL = os.getenv("BILLING_SERVICE_URL", "http://localhost:5003")

@@ -58,21 +58,21 @@ public final class PatientAuthServlet extends HttpServlet {
             request.setAttribute("error", errorMessage(result, "Registration failed"));
         } catch (IOException ex) {
             getServletContext().log("Patient registration service request failed", ex);
-            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+            request.setAttribute("error", ServiceClient.UNAVAILABLE);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             getServletContext().log("Patient registration service request was interrupted", ex);
-            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+            request.setAttribute("error", ServiceClient.UNAVAILABLE);
         } catch (IllegalArgumentException ex) {
             getServletContext().log("Invalid patient service URL", ex);
-            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+            request.setAttribute("error", ServiceClient.UNAVAILABLE);
         }
 
         request.setAttribute("form_name", form.get("name"));
         request.setAttribute("form_email", form.get("email"));
         request.setAttribute("form_phone", form.get("phone"));
         request.setAttribute("form_plan", plan == null ? "" : plan);
-        request.getRequestDispatcher("/register.jsp").forward(request, response);
+        request.getRequestDispatcher("/error.jsp").forward(request, response);
     }
 
     private void login(HttpServletRequest request, HttpServletResponse response)
@@ -103,18 +103,18 @@ public final class PatientAuthServlet extends HttpServlet {
             }
         } catch (IOException ex) {
             getServletContext().log("Patient login service request failed", ex);
-            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+            request.setAttribute("error", ServiceClient.UNAVAILABLE);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             getServletContext().log("Patient login service request was interrupted", ex);
-            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+            request.setAttribute("error", ServiceClient.UNAVAILABLE);
         } catch (IllegalArgumentException ex) {
             getServletContext().log("Invalid patient service URL", ex);
-            request.setAttribute("error", "Patient service is unavailable. Please try again.");
+            request.setAttribute("error", ServiceClient.UNAVAILABLE);
         }
 
         request.setAttribute("form_email", form.get("email"));
-        request.getRequestDispatcher("/login.jsp").forward(request, response);
+        request.getRequestDispatcher("/error.jsp").forward(request, response);
     }
 
     private ApiResponse callPatientService(String path, Map<String, String> body)

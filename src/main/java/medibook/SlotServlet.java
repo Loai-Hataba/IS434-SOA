@@ -66,6 +66,10 @@ public final class SlotServlet extends HttpServlet {
         request.setAttribute("doctorId", doctorId);
         request.setAttribute("date", date);
         request.setAttribute("loaded", Boolean.TRUE);
+        if (request.getAttribute("error") != null) {
+            AppSupport.forwardError(request, response, (String) request.getAttribute("error"));
+            return;
+        }
         request.getRequestDispatcher("/slots.jsp").forward(request, response);
     }
 

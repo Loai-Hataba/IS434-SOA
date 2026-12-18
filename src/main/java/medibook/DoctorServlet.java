@@ -55,6 +55,10 @@ public final class DoctorServlet extends HttpServlet {
         }
 
         request.setAttribute("specialty", specialty);
+        if (request.getAttribute("error") != null) {
+            AppSupport.forwardError(request, response, (String) request.getAttribute("error"));
+            return;
+        }
         request.getRequestDispatcher("/index.jsp").forward(request, response);
     }
 

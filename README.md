@@ -2,14 +2,18 @@
 
 IS434 Service-Oriented Architecture, team project. A booking and billing system for a private clinic, built as one Java JSP web app and five Python Flask microservices that talk to each other over REST/JSON.
 
-## Team Work on Phase 1
+## Team responsibilities through Phase 3
 
-| Name | Student ID | Worked ON |
+Based on the team roster and commit history through 80f1222. Features span multiple authors.
+
+| Member | Student ID | Main contributions |
 | --- | --- | --- |
-| Abdallah Mohammed | 20230231 | Project-Setup & Doctors Service |
-| Mohammed Akram | 20230322 | Register & Login .jsp |
-| Loai Hataba | 20230553 | Patient Service |
-| Hossam Mohammed | 20230121 | Slots & index .jsp |
+| Abdallah Mohammed | 20230231 | Setup, schema and fixtures, Doctor service, Billing, initial cancel and complete flows, Postman |
+| Mohammed Akram | 20230322 | Registration and login, booking and confirmation JSPs, doctor dashboard and schedule endpoint, navigation |
+| Loai Hataba | 20230553 | Patient accounts and tests, appointment booking and lookup, rescheduling and recovery |
+| Hossam Mohammed | 20230121 | Doctor and slot browsing, Notification, patient history endpoint, booking and management servlets, appointments and error pages |
+
+Team 16 uses a 36.00 EGP booking fee, four completed visits for loyalty and a 10% discount before insurance. The V2 brief makes F1 mandatory and F2 a bonus. Both are implemented. Older notes under docs reflect earlier milestones.
 
 ## Architecture
 
@@ -46,8 +50,8 @@ medibook-16/
 
 ## Prerequisites
 
-- Python 3.8 or newer
-- MySQL Server 8.0
+- Python 3.10 or newer
+- MySQL Server 8.0.18+
 - Git
 - Postman
 - JDK 25 (LTS) and Apache Tomcat 10.x (only to run the web app)
@@ -61,7 +65,7 @@ cd IS434-SOA
 
 ## 2. Set up the database
 
-Run both files as the MySQL `root` user, from the repository root:
+Use a fresh MySQL instance. Run these commands in Git Bash from the repository root as the MySQL administrator. The first script prints a generated password when it creates clinic_user. Save it privately for step 3. If that account exists, use its current password. Do not run sample_data.sql twice.
 
 ```bash
 mysql -u root -p < database/schema.sql
@@ -80,19 +84,13 @@ SELECT COUNT(*) FROM insurance_plans; -- 3
 
 `schema.sql` also creates the limited user `clinic_user` (SELECT, INSERT, UPDATE only). The services connect with this user, never with `root`.
 
-To start from a clean database, drop it and run both files again:
-
-```sql
-DROP DATABASE IF EXISTS clinic_system;
-```
-
 ## 3. Configure secrets
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and set `DATABASE_HOST`, `DATABASE_USER_NAME`, `DATABASE_USER_PASSWORD`, and `DATABASE_NAME` to match your local MySQL setup. The file is ignored by git, so every team member keeps their own copy.
+Quote the generated password in single quotes, escaping any embedded single quote or backslash. Open `.env` and set `DATABASE_HOST`, `DATABASE_USER_NAME`, `DATABASE_USER_PASSWORD`, and `DATABASE_NAME` to match your local MySQL setup. The file is ignored by git, so every team member keeps their own copy.
 
 ## 4. Create the virtual environment
 
@@ -119,7 +117,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-When it is active, the prompt starts with `(.venv)`. Check with `python --version` (3.8 or newer).
+When it is active, the prompt starts with `(.venv)`. Check with `python --version` (3.10 or newer).
 
 In Git Bash always use forward slashes in paths. Activate the environment again in every new terminal.
 
@@ -187,37 +185,29 @@ Copy-Item .\target\medibook.war "$env:CATALINA_HOME\webapps\medibook.war" -Force
 & "$env:CATALINA_HOME\bin\startup.bat"
 ```
 
-In separate PowerShell terminals, start MySQL and the two services needed for registration and login:
+With JDK 21, build using `mvn "-Dmaven.compiler.release=21" package` instead. Use the same Java version to start Tomcat. Keep all five services running. Java reads service URLs from environment variables, while Flask also reads the project .env file.
 
-```powershell
-.\.venv\Scripts\python.exe services\billing\app.py
+Open http://localhost:8080/medibook/register.jsp using your configured Tomcat port.
+
+## 9. Phase 3 demonstration
+
+1. Register and sign in. Choose Cardiology, Dr. Mona Khaled and a free slot on 27 or 28 December 2026. Use returned slot IDs because insertion order can vary.
+2. Check the quote. With no insurance and no loyalty discount the total is 636.00 EGP. Enter a reason and book. Check the invoice, console output and both notification rows.
+3. Open My appointments. Reschedule a confirmed visit to a different free slot with the same doctor. Verify the invoice is unchanged. Cancel and rebook the released slot.
+4. Open Doctor dashboard, choose the doctor and date and select Mark completed. Verify the completed visit count rises only once. This demo shares the patient login and has no separate doctor role. Use fictional records only.
+5. On a disposable database, stop Billing before booking. Expect 503, a cancelled record and an available slot. Restart Billing. With Notification stopped, booking succeeds with notification FAILED. Restore it afterwards. When rollback itself fails, check appointment, slot and invoice together before retrying.
+
+## 10. Tests
+
+Run each suite separately from the project root in the activated environment because each service has its own app and config module.
+
+```bash
+python -m unittest discover -s services/patient
+python -m unittest discover -s services/billing
+python -m unittest discover -s services/appointment
 ```
 
-```powershell
-.\.venv\Scripts\python.exe services\patient\app.py
-```
-
-Open `http://localhost:8080/medibook/register.jsp` to create a patient, then `http://localhost:8080/medibook/login.jsp` to sign in. Patient registration and login travel through the Java servlets to the Patient Service (`POST /api/patients/register` and `POST /api/patients/login`). The Patient Service stores password hashes in MySQL and checks selected insurance plans through Billing (`GET /api/billing/plans/{plan_code}`). The service URLs default to `http://localhost:5004` and `http://localhost:5003`; override them with `PATIENT_SERVICE_URL` or `BILLING_SERVICE_URL` if needed.
-
-### Changes in this update
-
-- Set the Maven compiler target to Java 25 LTS.
-- Connected the registration and login forms to the Patient Service and added a patient welcome page after login.
-- Implemented patient registration/login with validation, hashed passwords, and MySQL persistence.
-- Implemented Billing's insurance-plan lookup required by registration.
-- Added the Patient login request to the Postman collection.
-- Added focused Patient and Billing API tests.
-
-Run the API tests from their service directories:
-
-```powershell
-cd services\patient
-..\..\.venv\Scripts\python.exe -m unittest -v
-cd ..\billing
-..\..\.venv\Scripts\python.exe -m unittest -v
-```
-
-The doctor, booking, and slots JSP pages are still placeholders.
+Run the Postman Phase 3 workflow folder on a test database after registration. Set patient_id to an existing patient. Doctor 2 needs two free slots and doctor 3 needs one. The folder captures IDs for its requests. Run outage cases individually and restore each dependency afterwards. Set booked_appointment_id to a confirmed appointment and phase3_new to another free slot for its doctor.
 
 ## Team rules (from the project brief)
 

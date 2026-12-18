@@ -71,6 +71,7 @@
     <div class="card wide">
       <div class="doctor-nav">
         <h1>Doctors</h1>
+        <a href="<%= ctx %>/my-appointments">My appointments</a>
         <a class="dashboard-link" href="<%= ctx %>/doctor">Doctor dashboard</a>
       </div>
       <p class="lead">Choose one to open their available slots.</p>

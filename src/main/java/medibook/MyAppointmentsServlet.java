@@ -47,6 +47,10 @@ public final class MyAppointmentsServlet extends HttpServlet {
         }
 
         request.setAttribute("loaded", Boolean.TRUE);
+        if (request.getAttribute("error") != null) {
+            AppSupport.forwardError(request, response, (String) request.getAttribute("error"));
+            return;
+        }
         request.getRequestDispatcher("/my-appointments.jsp").forward(request, response);
     }
 

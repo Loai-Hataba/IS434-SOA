@@ -1,4 +1,3 @@
-DROP DATABASE IF EXISTS clinic_system;
 CREATE DATABASE clinic_system;
 USE clinic_system;
 -- Doctor & Schedule Service
@@ -74,6 +73,6 @@ CREATE TABLE notification_log (
 
 -- 
 -- Create a limited database user for your services
-CREATE USER IF NOT EXISTS 'clinic_user'@'localhost' IDENTIFIED BY 'HoodRatz4Ever';
+CREATE USER IF NOT EXISTS 'clinic_user'@'localhost' IDENTIFIED BY RANDOM PASSWORD;
 GRANT SELECT, INSERT, UPDATE ON clinic_system.* TO 'clinic_user'@'localhost';
 FLUSH PRIVILEGES;
